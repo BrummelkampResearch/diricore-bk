@@ -91,17 +91,18 @@ ls -1 ${INDIR}/*.fastq.gz | while read fn; do
     rrna_err="${OUTDIR}/${b}.rrna.err";
     trna_err="${OUTDIR}/${b}.trna.err";
 
-    tmpfile=$(tempfile -d "/tmp/" -s ".${b}.rrna_cleaned.tmp.fastq.gz");
+    tmpfile=$(mktemp -u "/tmp/${b}-XXXXXXXX");
+	mkfifo ${tmpfile}
 
     echo "Starting preprocessing of file: ${bn}";
 
     gzip -dc "${fn}" \
     | cutadapt --quality-base=33 -a "${adapter}" -O 7 -e 0.15 -m 20 -q 5 --untrimmed-output=/dev/null - 2> "${ca_err}" \
     | cutadapt --quality-base=33 -a "GGCATTAACGCGAACTCGGCCTACAATAGT" -a "AAGCGTGTACTCCGAAGAGGATCCAAA" -O 7 -e 0.15 -m 20 - 2> "${ca2_err}" \
-    | ${BOWTIE_BIN} --seed 42 -p 1 --local --un-gz "${tmpfile}" "${RRNA_REF}" - \
-    > /dev/null |& tee "${rrna_err}"
+    | ${BOWTIE_BIN} --seed 42 -p 1 --local --un "${tmpfile}" "${RRNA_REF}" - \
+    > /dev/null |& tee "${rrna_err}" &
 
-    gzip -dc "${tmpfile}" \
+    cat "${tmpfile}" \
     | ${BOWTIE_BIN} --seed 42 --local --un-gz "${of}" "${TRNA_REF}" - \
     > /dev/null |& tee "${trna_err}"
 
