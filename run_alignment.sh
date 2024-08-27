@@ -3,10 +3,9 @@
 set -e;
 set -u;
 
-
 usage() {
 cat << EOF
-Usage: ./run_preprocessing.sh [options]
+Usage: ./run_alignment.sh [options]
 
 Where options are
 
@@ -62,66 +61,79 @@ if [ ! -d ${diricoredir} ]; then
     exit 1;
 fi
 
-STATICDATADIR="${diricoredir}/diricore_genomic_data/${species}/"
+if [ -z "${experimentdir}" ]; then
+    echo "Experiment directory not specified"
+    exit 1;
+elif [ ! -d ${experimentdir} ]; then
+    echo "Experiment directory '${experimentdir}' does not exist"
+    exit 1;
+fi
+
+# Check python version (we should be in the virtual environment)
+python_version=$(python --version 2>&1)
+if [ "${python_version}" != "Python 2.7.18" ]; then
+	echo "Incorrect python version"
+	exit 1
+fi
+
+# STATICDATADIR="/home/maarten/projects/Ribosome_Diricore_pipeline/Riboseq_part/REF/"
+STATICDATADIR="${diricoredir}/"
 
 INDIR="${experimentdir}/output/clean/"
 OUTDIR="${experimentdir}/output/tophat_out/"
 
-BOWTIE_PATH="/home/maarten/diricore/opt/bowtie2-2.0.6/"
-TOPHAT_BIN="/home/maarten/diricore/opt/tophat-2.0.7/tophat2"
+# BOWTIE_PATH="/home/maarten/diricore/opt/bowtie2-2.0.6/"
+BOWTIE_PATH="/usr/bin"
+TOPHAT_BIN="/home/maarten/.local/bin/tophat"
 
-REF="${STATICDATADIR}/genome"
-GTF="${STATICDATADIR}/transcripts.gff"
-TIDX="${STATICDATADIR}/transcripts"
-
-# BOWTIE_PATH="/opt/bowtie2-2.0.6/";
-# TOPHAT_BIN="/opt/tophat-2.0.7/tophat2";
-
-# INDIR="./data/output/clean/";
-# OUTDIR="./data/output/tophat_out/";
-
-# species=$1;
-
-# REF="./staticdata/${species}/genome";
-# GTF="./staticdata/${species}/transcripts.gff";
-# TIDX="./staticdata/${species}/transcripts";
-
+REF="${STATICDATADIR}/diricore_genomic_data/${species}/genome"
+GTF="${STATICDATADIR}/diricore_genomic_data/${species}/transcripts.gff"
+TIDX="${STATICDATADIR}/transcripts/${species}/transcripts"
 
 ###
-ls -1 ${INDIR}/*.fastq.gz | while read fn; do
-    bn=$(basename "$fn");
-    b=${bn%%.*};
 
-    od="${OUTDIR}/${b}";
+align_file () {
+	fn="$1"
+	bn=$(basename $fn)
+	b=${bn%%.*}
+	
+    od="${OUTDIR}/${b}"
+
     mkdir -p "${od}"
-    thout="${OUTDIR}/${b}/tophat.out"
-    therr="${OUTDIR}/${b}/tophat.err"
+
+    tophat_out="${od}/tophat.out"
 
     echo "Starting alignment of file: $bn";
 
-    PATH="${BOWTIE_PATH}:$PATH" \
-        ${TOPHAT_BIN} --seed 42 -n 2 -m 1 \
+    python ${TOPHAT_BIN} -n 2 -m 1 \
         --no-novel-juncs --no-novel-indels --no-coverage-search \
-        --segment-length 25 \
-        --transcriptome-index "${TIDX}" -G "${GTF}" \
+		-G "${GTF}" \
+		--transcriptome-index "${TIDX}" \
         -o "${od}" \
         -p 1 "${REF}" "${fn}" \
-        > "${thout}" |& tee "${therr}"
+        |& tee "${tophat_out}"
+
+    echo "Filtering: $bn";
+
+	bamfile="${od}/accepted_hits.bam"
+	outfile="${od}/accepted_hits.hqmapped.bam"
+
+	samtools view -h -q10 -F260 "${bamfile}" -b -o "${outfile}"
+}
+
+###
+
+# First make sure the transcriptome index is valid
+
+python ${TOPHAT_BIN} -G "${GTF}" --transcriptome-index "${TIDX}" "${REF}"
+
+# Then call tophat for each input file
+
+for fn in ${INDIR}/*.fastq.gz; do
+	align_file "${fn}" &
 done
 
-echo "Done with alignments; now filtering out non-primary/low-quality alignments";
-
-# isolate "hqmapped" reads
-ls -1 ${OUTDIR}/*/accepted_hits.bam | while read fn; do
-    dn=$(dirname "$fn");
-    of="${dn}/accepted_hits.hqmapped.bam";
-
-    cat \
-        <(samtools view -H "${fn}") \
-        <(cat "${fn}" | samtools view -q10 -F260 -) \
-    | samtools view -bS - \
-    > "${of}";
-done
+wait
 
 echo "Done filtering";
 ###

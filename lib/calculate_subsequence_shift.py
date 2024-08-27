@@ -23,6 +23,8 @@ def calculate_subsequence_shift(condinfo, refinfo, min_reads):
     refsampleid, reffn = refinfo
     condsampleid, condfn = condinfo
 
+    print("comparing %s and %s, minreads: %d\n" % (refsampleid, condsampleid, min_reads))
+
     refdata = h5py.File(reffn, 'r')[refsampleid][:]
     conddata = h5py.File(condfn, 'r')[condsampleid][:]
 

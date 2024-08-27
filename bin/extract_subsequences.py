@@ -61,6 +61,7 @@ def read_transcriptdata(gtffn):
 
     return a, tidtc, tid2gid
 
+import inspect
 
 def count_subsequences(readiter, a, tidtc, tid2gid, framefilter, min_aqual):
     gids = sorted(set(tid2gid.itervalues()))
@@ -153,13 +154,18 @@ def count_subsequences(readiter, a, tidtc, tid2gid, framefilter, min_aqual):
 
 def write_counts(outfile, samplename, counts):
     with FileLock(outfile, timeout=100, delay=0.1):
-        h5file = h5py.File(outfile)
+        h5file = h5py.File(outfile, 'a')
 
         chunkdim0 = 80000 / counts.itemsize / counts.shape[1] / counts.shape[2]
         chunkdim0 = min(counts.shape[0], chunkdim0)
         chunks = (chunkdim0, counts.shape[1], counts.shape[2])
 
-        h5file.create_dataset("/%s" % samplename, data=counts, chunks=chunks, compression=4)
+        print("Attempt to read samplename %s from hdf file" % samplename)
+
+        try:
+            h5file.create_dataset("/%s" % samplename, data=counts, chunks=chunks, compression=4)
+        except:
+            print("Exception for samplename %s" % samplename)
 
         h5file.close()
         del h5file
