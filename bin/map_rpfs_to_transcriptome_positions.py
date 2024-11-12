@@ -98,12 +98,13 @@ def process_bam(bamfile, a, ts, tid2idx, tidlengths, min_aqual=0):
                 tididx = tid2idx[tid]
                 assert 0 <= txrelpos < tidlengths[tididx]
                 tidpos = tidarraypos[tididx]
-                counts_pos.append(tidpos + txrelpos)
+                counts_pos.append(int(tidpos + txrelpos))
 
             last_counts_pos = counts_pos
 
-        counts[counts_pos] += 1
-
+        if counts_pos != None:
+            counts[counts_pos] += 1
+	
         lastseq = read.read.seq
 
     return counts

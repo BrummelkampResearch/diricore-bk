@@ -81,7 +81,7 @@ def plot_5p_rpf_density_difference(h5fn, pairs, codongroups, h5mapsfn, min_reads
 
             ax.set_title("%s" % (",".join(sorted(codongroup)), ), fontproperties=TITLEFONT)
 
-            ylabel = "%s vs %s" % (refsampleid, condsampleid)
+            ylabel = "%s vs %s" % (condsampleid, refsampleid)
 
             if prettynames is not None:
                 ylabel = "%s vs %s\n(%s)" % (prettynames[condsampleid], prettynames[refsampleid], ylabel)
