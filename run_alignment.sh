@@ -88,7 +88,8 @@ TOPHAT_BIN="/home/maarten/.local/bin/tophat"
 
 REF="${STATICDATADIR}/diricore_genomic_data/${species}/genome"
 GTF="${STATICDATADIR}/diricore_genomic_data/${species}/transcripts.gff"
-TIDX="${STATICDATADIR}/transcripts/${species}/transcripts"
+TIDX="${STATICDATADIR}/diricore_genomic_data/${species}/transcripts"
+# TIDX="${STATICDATADIR}/transcripts/${species}/transcripts"
 
 ###
 
