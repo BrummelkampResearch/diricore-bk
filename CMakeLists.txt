@@ -8,7 +8,7 @@ include(FindPkgConfig)
 
 find_package(bamtools)
 find_package(libmcfp REQUIRED)
-pkg_check_modules(HDF5 hdf5-serial REQUIRED IMPORTED_TARGET)
+find_package(HDF5 REQUIRED COMPONENTS C CXX)
 
 # Create a revision file, containing the current git version info, if any
 include(VersionString)
@@ -18,4 +18,4 @@ add_executable(subseq_analysis
 	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
 
 target_include_directories(subseq_analysis PRIVATE ${bamtools_INCLUDE_DIR})
-target_link_libraries(subseq_analysis bamtools PkgConfig::HDF5 libmcfp::libmcfp)
+target_link_libraries(subseq_analysis bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp)
