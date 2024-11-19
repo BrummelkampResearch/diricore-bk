@@ -1,3 +1,6 @@
 .vscode/
 build/
 src/revision.hpp
+src/config.hpp
+test/
+subseq-analysis.conf
