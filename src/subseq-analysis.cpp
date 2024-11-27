@@ -46,6 +46,8 @@ const int kLookAtCodons[] = { 3, 4, 5, 6 };
 const int kMaxLookAtCodons = 6;
 const int kRpfOverhangSize = 18;
 
+int VERBOSE = 0;
+
 // --------------------------------------------------------------------
 
 struct StrandPosition
@@ -374,11 +376,8 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 	int n = 0;
 	while (r.GetNextAlignmentCore(al))
 	{
-		if ((++n % 100000) == 0)
-			std::cout << '.' << std::flush;
-
-		al.BuildCharData();
-		// std::cout << al.Name << "\n";
+		if ((n++ % 1000000) == 0 and n != 1)
+			std::clog << "processed " << (n - 1) << " alignments\n";
 
 		if (al.MapQuality < min_aqual)
 			continue;
@@ -399,7 +398,6 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 		if (al.RefID >= reference_sequences.size())
 			continue;
 
-		// std::cout << reference_sequences[al.RefID] << "\n";
 		if (transcript_ix[al.RefID] < 0)
 		{
 			unmapped_references.insert(reference_sequences[al.RefID]);
@@ -415,7 +413,6 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 				offset += c.Length;
 		}
 
-		std::vector<std::tuple<std::string, int64_t, int64_t>> hits;
 		std::map<std::string, const Transcript *> tix;
 
 		auto &chrom = transcripts[transcript_ix[al.RefID]];
@@ -434,6 +431,9 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 		if (gene_ids.size() != 1)
 			continue;
 
+		// Finally build the char data
+		al.BuildCharData();
+
 		for (auto &[id, transcript] : tix)
 		{
 			int64_t offset, pos;
@@ -446,14 +446,8 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 			offset = transcript->to_transcript_pos(pos);
 			offset -= transcript->m_cdsbegin;
 
-			hits.emplace_back(transcript->m_id, offset, transcript->m_cdsend - transcript->m_cdsbegin);
-		}
+			auto cdslen = transcript->m_cdsend - transcript->m_cdsbegin;
 
-		if (hits.empty())
-			continue;
-		
-		for (const auto &[tid, offset, cdslen] : hits)
-		{
 			if (offset < kRpfOverhangSize)
 				continue;
 			
@@ -465,30 +459,33 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 			if (framefilter.has_value() and frame != *framefilter)
 				continue;
 			
-			std::vector<std::string> codons;
-			for (auto l : kLookAtCodons)
-				codons.emplace_back(al.AlignedBases.substr(l * 3 - frame, 3));
-			
-			
+			std::cout << transcript->m_gene_id << '\t'
+					  << id << '\t';
 
-
+			// std::vector<std::string> codons;
+			for (bool first = true; auto l : kLookAtCodons)
+			{
+				if (not std::exchange(first, false))
+					std::cout << ';';
+				if (l * 3 - frame + 3 >= al.AlignedBases.length())
+					break;
+				std::cout << al.AlignedBases.substr(l * 3 - frame, 3);
+			}
+			
+			std::cout << '\n';
 		}
-
-
-		
-
 	}
 
 	if (not unmapped_references.empty())
 	{
-		std::cerr << "Warning, unmapped reference sequences: ";
+		std::clog << "Warning, unmapped reference sequences: ";
 		for (bool first = true; auto &s : unmapped_references)
 		{
 			if (not std::exchange(first, false))
-				std::cerr << ", ";
-			std::cerr << s;
+				std::clog << ", ";
+			std::clog << s;
 		}
-		std::cerr << "\n";
+		std::clog << "\n";
 	}
 }
 
@@ -533,6 +530,8 @@ int main(int argc, char *const argv[])
 		exit(1);
 	}
 
+	VERBOSE = config.count("verbose");
+
 	// --------------------------------------------------------------------
 
 	try
@@ -555,6 +554,9 @@ int main(int argc, char *const argv[])
 
 		float min_aqual = config.get<float>("min-qual");
 
+		if (VERBOSE > 0)
+			std::clog << "Loading transcripts\n";
+
 		auto transcripts = load_transcripts(config.get("transcripts"));
 
 		auto framefile = config.operands().front();
@@ -565,6 +567,9 @@ int main(int argc, char *const argv[])
 		{
 			if (i++ == 0) // skip first
 				continue;
+
+			if (VERBOSE)
+				std::clog << "Processing " << bamfile << "\n";
 
 			BamTools::BamReader br;
 			if (not br.Open(bamfile))
