@@ -42,8 +42,9 @@
 
 // --------------------------------------------------------------------
 
-const std::size_t kLookAtCodons[] = { 3, 4, 5, 6 };
-const std::size_t kMaxLookAtCodons = 6;
+const int kLookAtCodons[] = { 3, 4, 5, 6 };
+const int kMaxLookAtCodons = 6;
+const int kRpfOverhangSize = 18;
 
 // --------------------------------------------------------------------
 
@@ -368,11 +369,6 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 		transcript_ix[ri++] = ci;
 	}
 
-	std::ifstream intest("/tmp/test-output.txt");
-	std::string testline;
-	std::getline(intest, testline);
-	std::getline(intest, testline);
-
 	std::set<std::string> unmapped_references;
 
 	int n = 0;
@@ -419,8 +415,7 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 				offset += c.Length;
 		}
 
-		std::vector<std::tuple<std::string, uint32_t, uint32_t>> hits;
-
+		std::vector<std::tuple<std::string, int64_t, int64_t>> hits;
 		std::map<std::string, const Transcript *> tix;
 
 		auto &chrom = transcripts[transcript_ix[al.RefID]];
@@ -452,23 +447,36 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 			offset -= transcript->m_cdsbegin;
 
 			hits.emplace_back(transcript->m_id, offset, transcript->m_cdsend - transcript->m_cdsbegin);
-
-			std::ostringstream os;
-
-			os << transcript->m_id << "; p: " << pos << "; offset: " << offset << "; length: " << (transcript->m_cdsend - transcript->m_cdsbegin);
-
-			auto l = os.str();
-			if (l != testline)
-				std::cout << "Fout: " << l << " != " << testline << "\n";
-			else
-			{
-				// std::cout << l << "\n";
-				getline(intest, testline);
-			}
 		}
 
 		if (hits.empty())
 			continue;
+		
+		for (const auto &[tid, offset, cdslen] : hits)
+		{
+			if (offset < kRpfOverhangSize)
+				continue;
+			
+			if (offset >= cdslen - kRpfOverhangSize)
+				continue;
+			
+			auto frame = offset % 3;
+
+			if (framefilter.has_value() and frame != *framefilter)
+				continue;
+			
+			std::vector<std::string> codons;
+			for (auto l : kLookAtCodons)
+				codons.emplace_back(al.AlignedBases.substr(l * 3 - frame, 3));
+			
+			
+
+
+		}
+
+
+		
+
 	}
 
 	if (not unmapped_references.empty())
