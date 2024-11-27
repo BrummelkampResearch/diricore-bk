@@ -57,71 +57,110 @@ struct StrandPosition
 	}
 
 	constexpr auto operator<=>(const StrandPosition &p) const = default;
+
+	friend std::ostream &operator<<(std::ostream &os, const StrandPosition &p)
+	{
+		os << '[' << p.begin << ',' << p.end << ')';
+		return os;
+	}
+};
+
+class TranscriptError : public std::invalid_argument
+{
+  public:
+	TranscriptError()
+		: std::invalid_argument("transcript error")
+	{
+	}
 };
 
 struct Transcript
 {
-	std::string id;
-	char strand;
-	std::vector<StrandPosition> exons;
-	std::vector<StrandPosition> cds;
-	uint32_t cdsbegin = 0, cdsend = 0, start_codon_length = 0, stop_codon_length = 0;
+	Transcript(Transcript &&) = default;
+	Transcript &operator=(Transcript &&) = default;
 
-	uint32_t to_transcript_pos(uint32_t p) const
+	Transcript(const std::string &id, char strand,
+		std::vector<StrandPosition> &&exons,
+		const std::vector<StrandPosition> &cds)
+		: m_id(id)
+		, m_strand(strand)
+		, m_exons(std::forward<std::vector<StrandPosition>>(exons))
 	{
 		if (strand == '+')
 		{
-			for (uint32_t l = 0; auto &exon : exons)
-			{
-				if (p < exon.begin or p >= exon.end)
-				{
-					l += exon.end - exon.begin;
-					continue;
-				}
+			m_cds = { cds.front().begin, cds.back().end };
+			m_cdsbegin = to_transcript_pos(cds.front().begin);
+			m_cdsend = to_transcript_pos(cds.back().end - 1) + 1;
+		}
+		else
+		{
+			m_cds = { cds.back().begin, cds.front().end };
+			m_cdsbegin = to_transcript_pos(cds.front().end - 1);
+			m_cdsend = to_transcript_pos(cds.back().begin) + 1;
+		}
+	}
 
-				return l + (p - exon.begin);
+	std::string m_id;
+	char m_strand;
+	std::vector<StrandPosition> m_exons;
+	StrandPosition m_cds;
+	uint32_t m_cdsbegin = 0, m_cdsend = 0;
+
+	bool position_in_CDS(char strand, const std::vector<StrandPosition> &p) const
+	{
+		bool result = strand == m_strand;
+
+		if (result)
+		{
+			if (strand == '+')
+				result = p.front().begin >= m_exons.front().begin and p.back().end <= m_exons.back().end;
+			else
+				result = p.front().begin >= m_exons.back().begin and p.back().end <= m_exons.front().end;
+		}
+
+		for (auto &pp : p)
+		{
+			result = result and std::find_if(m_exons.begin(), m_exons.end(), [p=pp](const StrandPosition &s)
+						{ return p.begin >= s.begin and p.end <= s.end; }) != m_exons.end();
+		}
+
+		return result;
+	}
+
+	uint32_t to_transcript_pos(uint32_t p) const
+	{
+		if (m_strand == '+')
+		{
+			for (uint32_t l = 0; auto &exon : m_exons)
+			{
+				if (p >= exon.begin and p < exon.end)
+					return l + (p - exon.begin);
+
+				if (p > exon.end)
+					l += exon.end - exon.begin;
 			}
 		}
 		else
 		{
-			for (uint32_t l = 0; auto &exon : exons)
+			for (uint32_t l = 0; auto &exon : m_exons)
 			{
-				if (p < exon.begin or p >= exon.end)
-				{
-					l += exon.end - exon.begin;
-					continue;
-				}
+				if (p >= exon.begin and p < exon.end)
+					return l + exon.end - p;
 
-				return l + (p - exon.begin);
+				if (p < exon.begin)
+					l += exon.end - exon.begin;
 			}
 		}
 
 		throw std::runtime_error("position not in interval");
 	}
 
-	bool validate()
+	friend std::ostream &operator<<(std::ostream &os, const Transcript &t)
 	{
-		bool result = start_codon_length == 3 and stop_codon_length == 3
-			and not (cds.empty() or exons.empty());
-
-		if (result)
-		{
-			if (strand == '+')
-			{
-				cdsbegin = to_transcript_pos(cds.front().begin);
-				cdsend = to_transcript_pos(cds.back().end - 1) + 1;
-			}
-			else
-			{
-				cdsbegin = to_transcript_pos(cds.front().end - 1);
-				cdsend = to_transcript_pos(cds.back().begin) + 1;
-			}
-
-			if ((cdsend - cdsbegin) % 3 != 0)
-				result = false;
-		}
-
-		return result;
+		os << t.m_id << '(' << std::string{ t.m_strand } << "): cds=" << t.m_cds << "; exons=";
+		for (bool first = true; auto &exon : t.m_exons)
+			os << (std::exchange(first, false) ? "" : ";") << exon;
+		return os;
 	}
 };
 
@@ -215,12 +254,13 @@ std::vector<Chrom> load_transcripts(const std::filesystem::path &file)
 	if (not in.is_open())
 		throw std::runtime_error("error opening transcripts file");
 
-	std::vector<std::string> exons, cds;
+	std::vector<StrandPosition> exons, cds;
+	std::vector<Chrom> result;
+	std::string transcript_id;
+	int start_codon_length = 0, stop_codon_length = 0, cds_length = 0;
+	char strand = 0;
 
 	std::string line;
-
-	std::vector<Chrom> result;
-
 	while (getline(in, line))
 	{
 		if (line.starts_with("#"))
@@ -236,8 +276,6 @@ std::vector<Chrom> load_transcripts(const std::filesystem::path &file)
 		if (auto r = std::from_chars(f[3].data(), f[3].data() + f[3].length(), begin); r.ec != std::errc{} or begin == 0)
 			continue;
 		begin -= 1;
-
-		char strand = f[6].front();
 
 		if (auto r = std::from_chars(f[4].data(), f[4].data() + f[4].length(), end); r.ec != std::errc{} or end < begin)
 			continue;
@@ -256,47 +294,70 @@ std::vector<Chrom> load_transcripts(const std::filesystem::path &file)
 			genes.push_back({ gene_id });
 
 		auto &gene = genes.back();
-		auto &transcripts = gene.transcripts;
 
-		std::string transcript_id{ get_gtf_attribute(f[8], "transcript_id") };
+		std::string next_transcript_id{ get_gtf_attribute(f[8], "transcript_id") };
 
-		if (transcripts.empty() or transcripts.back().id != transcript_id)
-			transcripts.push_back({ transcript_id, strand });
-		else if (transcripts.back().strand != strand)
-			throw std::runtime_error("Inconsistent strands in transcript " + transcript_id);
+		if (next_transcript_id != transcript_id)
+		{
+			try
+			{
+				if ((strand == '+' or strand == '-') and start_codon_length == 3 and stop_codon_length == 3 and (cds_length % 3) == 0)
+					gene.transcripts.emplace_back(transcript_id, strand, std::move(exons), cds);
+			}
+			catch (const std::exception &ex)
+			{
+				// std::cerr << ex.what() << '\n';
+			}
 
-		auto &transcript = transcripts.back();
+			transcript_id = next_transcript_id;
+			cds.clear();
+			exons.clear();
+			start_codon_length = stop_codon_length = cds_length = 0;
+			strand = f[6].front();
+		}
+		else if (strand != f[6].front())
+			strand = 0; // flag inconsistent strand
 
 		if (f[2] == "start_codon")
 		{
-			transcript.start_codon_length += end - begin;
+			start_codon_length += end - begin;
 			continue;
 		}
 
 		if (f[2] == "stop_codon")
 		{
-			transcript.stop_codon_length += end - begin;
+			stop_codon_length += end - begin;
 			continue;
 		}
 
 		if (f[2] == "CDS")
-			transcript.cds.emplace_back(begin, end);
+		{
+			cds.emplace_back(begin, end);
+			cds_length += end - begin;
+		}
 		else
-			transcript.exons.emplace_back(begin, end);
+			exons.emplace_back(begin, end);
+	}
+
+	// store the last one too
+	if (not result.empty() and not cds.empty())
+	{
+		try
+		{
+			if ((strand == '+' or strand == '-') and start_codon_length == 3 and stop_codon_length == 3 and (cds_length % 3) == 0)
+				result.back().genes.back().transcripts.emplace_back(transcript_id, strand, std::move(exons), cds);
+		}
+		catch (const std::exception &ex)
+		{
+			// std::cerr << ex.what() << '\n';
+		}
 	}
 
 	for (auto &chrom : result)
 	{
-		for (auto &gene : chrom.genes)
-		{
-			gene.transcripts.erase(
-				std::remove_if(gene.transcripts.begin(), gene.transcripts.end(), [](Transcript &t)
-					{ return not t.validate(); }),
-				gene.transcripts.end());
-		}
-
 		chrom.genes.erase(
-			std::remove_if(chrom.genes.begin(), chrom.genes.end(), [](Gene &gene) { return gene.transcripts.empty(); }),
+			std::remove_if(chrom.genes.begin(), chrom.genes.end(), [](Gene &gene)
+				{ return gene.transcripts.empty(); }),
 			chrom.genes.end());
 	}
 
@@ -326,12 +387,17 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 		transcript_ix[ri++] = ci;
 	}
 
+	std::ifstream intest("/tmp/test-output.txt");
+	std::string testline;
+	std::getline(intest, testline);
+	std::getline(intest, testline);
+
 	std::set<std::string> unmapped_references;
 
 	while (r.GetNextAlignmentCore(al))
 	{
 		al.BuildCharData();
-		std::cout << al.Name << "\n";
+		// std::cout << al.Name << "\n";
 
 		if (al.MapQuality < min_aqual)
 			continue;
@@ -342,7 +408,7 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 		if (not al.IsMapped())
 			continue;
 
-		if (al.Length < kMaxLookAtCodons * 3)
+		if (al.Length < (kMaxLookAtCodons + 1) * 3)
 			continue;
 
 		if (std::find_if(al.CigarData.begin(), al.CigarData.end(), [](BamTools::CigarOp op)
@@ -359,13 +425,16 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 			continue;
 		}
 
+if (al.Name == "NDX550250:468:H35T5BGYW:4:22412:3972:11073")
+	std::cout << ".\n";
+
 		std::vector<StrandPosition> al_pos;
 		for (uint32_t offset = al.Position; auto &c : al.CigarData)
 		{
 			if (c.Type == 'M')
 				al_pos.emplace_back(offset, offset + c.Length);
 			if (c.Type != 'I' and c.Type != 'S' and c.Type != 'H' and c.Type != 'P')
-			offset += c.Length;
+				offset += c.Length;
 		}
 
 		// for (auto &p : al_pos)
@@ -373,50 +442,60 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 
 		std::vector<std::tuple<std::string, uint32_t, uint32_t>> hits;
 
+		std::map<std::string, const Transcript *> tix;
+
 		auto &chrom = transcripts[transcript_ix[al.RefID]];
+		
+		int count_genes = 0;
 		for (auto &gene : chrom.genes)
 		{
-if (gene.id == "ENSG00000188976")
-	std::cout << "hit\n";
-			for (auto &transcript : gene.transcripts)
+			// if (gene.id == "ENSG00000188976")
+			for (bool first = true; auto &transcript : gene.transcripts)
 			{
-				// if (transcript.exons.back().end < al.Position)
-				// 	break;
-				// if (transcript.exons.front().begin > al.Position)
-				// 	continue;
-
-				for (bool found = false; auto &te : transcript.cds)
+				if (transcript.position_in_CDS(al.IsReverseStrand() ? '-' : '+', al_pos))
 				{
-					for (auto &a_p : al_pos)
-					{
-						if (a_p.overlaps(te))
-						{
-							uint32_t offset;
-							if (al.IsReverseStrand())
-								offset = transcript.to_transcript_pos(a_p.end - 1) - transcript.cdsbegin;
-							else
-								offset = transcript.to_transcript_pos(a_p.begin) - transcript.cdsbegin;
+					if (std::exchange(first, false))
+						++count_genes;
 
-							hits.emplace_back(transcript.id, offset, transcript.cdsend - transcript.cdsbegin);
-							found = true;
-							break;
-						}
-					}
-
-					if (found)
-						break;
+					tix.emplace(transcript.m_id, &transcript);
 				}
+			}
+		}
+
+		// Ambiguous location
+		if (count_genes != 1)
+			continue;
+
+		for (auto &[id, transcript] : tix)
+		{
+			int64_t offset, pos;
+
+			if (al.IsReverseStrand())
+				pos = al_pos.back().end - 1;
+			else
+				pos = al_pos.front().begin;
+
+			offset = transcript->to_transcript_pos(pos);
+			offset -= transcript->m_cdsbegin;
+
+			hits.emplace_back(transcript->m_id, offset, transcript->m_cdsend - transcript->m_cdsbegin);
+
+			std::ostringstream os;
+
+			os << transcript->m_id << "; p: " << pos << "; offset: " << offset << "; length: " << (transcript->m_cdsend - transcript->m_cdsbegin);
+
+			auto l = os.str();
+			if (l != testline)
+				std::cout << "Fout: " << l << " != " << testline << "\n";
+			else
+			{
+				std::cout << l << "\n";
+				getline(intest, testline);
 			}
 		}
 
 		if (hits.empty())
 			continue;
-
-		// al.BuildCharData();
-		// std::cout << al.Name << "\n";
-
-		for (auto &[tid, p, l] : hits)
-			std::cout << tid << "; offset: " << p << "; length: " << l << "\n";
 	}
 
 	if (not unmapped_references.empty())
@@ -509,6 +588,18 @@ int main(int argc, char *const argv[])
 			BamTools::BamReader br;
 			if (not br.Open(bamfile))
 				throw std::runtime_error("Error opening bamfile " + bamfile);
+
+			// for (auto &chr : transcripts)
+			// {
+			// 	for (auto &gene : chr.genes)
+			// 	{
+			// 		for (auto &transcript : gene.transcripts)
+			// 		{
+			// 			if (transcript.id == "ENST00000327044")
+			// 				std::cout << transcript << '\n';
+			// 		}
+			// 	}
+			// }
 
 			count_subsequences(br, transcripts, framefilter, min_aqual);
 
