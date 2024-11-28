@@ -48,6 +48,42 @@ const int kRpfOverhangSize = 18;
 
 int VERBOSE = 0;
 
+const char *kCodons[] = {
+	"AAA", "AAC", "AAG", "AAT", "ACA", "ACC", "ACG", "ACT", "AGA", "AGC", "AGG", "AGT", "ATA", "ATC", "ATG", "ATT",
+	"CAA", "CAC", "CAG", "CAT", "CCA", "CCC", "CCG", "CCT", "CGA", "CGC", "CGG", "CGT", "CTA", "CTC", "CTG", "CTT",
+	"GAA", "GAC", "GAG", "GAT", "GCA", "GCC", "GCG", "GCT", "GGA", "GGC", "GGG", "GGT", "GTA", "GTC", "GTG", "GTT",
+	"TAA", "TAC", "TAG", "TAT", "TCA", "TCC", "TCG", "TCT", "TGA", "TGC", "TGG", "TGT", "TTA", "TTC", "TTG", "TTT"
+};
+
+const size_t kCodonCount = sizeof(kCodons) / sizeof(char *);
+
+// --------------------------------------------------------------------
+
+struct CountMatrix
+{
+  public:
+	const size_t kDimY = 4, kDimZ = kCodonCount;
+
+	CountMatrix(size_t gene_count)
+		: m_data(gene_count * kDimY * kDimZ)
+	{
+	}
+
+	CountMatrix(CountMatrix &&) = default;
+
+	void addone(size_t gene_ix, size_t lookat_ix, size_t codon_ix)
+	{
+		size_t ix = gene_ix * (kDimY * kDimZ) + lookat_ix * kDimZ + codon_ix;
+		assert(ix < m_data.size());
+		m_data[ix] += 1;
+	}
+
+	const int *data() const { return m_data.data(); }
+
+  private:
+	std::vector<int> m_data;
+};
+
 // --------------------------------------------------------------------
 
 struct StrandPosition
@@ -125,8 +161,8 @@ struct Transcript
 
 		for (auto &pp : p)
 		{
-			result = result and std::find_if(m_exons.begin(), m_exons.end(), [p=pp](const StrandPosition &s)
-						{ return p.begin >= s.begin and p.end <= s.end; }) != m_exons.end();
+			result = result and std::find_if(m_exons.begin(), m_exons.end(), [p = pp](const StrandPosition &s)
+									{ return p.begin >= s.begin and p.end <= s.end; }) != m_exons.end();
 		}
 
 		return result;
@@ -350,7 +386,8 @@ std::vector<Chrom> load_transcripts(const std::filesystem::path &file)
 
 // --------------------------------------------------------------------
 
-void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transcripts,
+CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transcripts,
+	const std::vector<std::string> &genes,
 	std::optional<int> framefilter, float min_aqual)
 {
 	BamTools::BamAlignment al;
@@ -372,6 +409,7 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 	}
 
 	std::set<std::string> unmapped_references;
+	CountMatrix result(genes.size());
 
 	int n = 0;
 	while (r.GetNextAlignmentCore(al))
@@ -416,7 +454,7 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 		std::map<std::string, const Transcript *> tix;
 
 		auto &chrom = transcripts[transcript_ix[al.RefID]];
-		
+
 		std::set<std::string> gene_ids;
 		for (auto &transcript : chrom.transcripts)
 		{
@@ -450,29 +488,33 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 
 			if (offset < kRpfOverhangSize)
 				continue;
-			
-			if (offset >= cdslen - kRpfOverhangSize)
+
+			if (offset + kRpfOverhangSize >= cdslen)
 				continue;
-			
+
 			auto frame = offset % 3;
 
 			if (framefilter.has_value() and frame != *framefilter)
 				continue;
-			
-			std::cout << transcript->m_gene_id << '\t'
-					  << id << '\t';
 
-			// std::vector<std::string> codons;
-			for (bool first = true; auto l : kLookAtCodons)
+			size_t gene_ix = std::lower_bound(genes.begin(), genes.end(), transcript->m_gene_id) - genes.begin();
+			assert(gene_ix < genes.size());
+
+			for (size_t lookat_ix = 0; lookat_ix < 4; ++lookat_ix)
 			{
-				if (not std::exchange(first, false))
-					std::cout << ';';
+				auto l = kLookAtCodons[lookat_ix];
 				if (l * 3 - frame + 3 >= al.AlignedBases.length())
 					break;
-				std::cout << al.AlignedBases.substr(l * 3 - frame, 3);
+
+				auto codon = al.AlignedBases.substr(l * 3 - frame, 3);
+
+				auto codon_i = std::lower_bound(kCodons, kCodons + kCodonCount, codon);
+				if (codon_i == kCodons + kCodonCount)
+					continue;
+				auto codon_ix = codon_i - kCodons;
+
+				result.addone(gene_ix, lookat_ix, codon_ix);
 			}
-			
-			std::cout << '\n';
 		}
 	}
 
@@ -487,6 +529,8 @@ void count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transc
 		}
 		std::clog << "\n";
 	}
+
+	return result;
 }
 
 // --------------------------------------------------------------------
@@ -559,11 +603,32 @@ int main(int argc, char *const argv[])
 
 		auto transcripts = load_transcripts(config.get("transcripts"));
 
+		// create a genes list
+		std::vector<std::string> genes;
+		for (auto &chr : transcripts)
+		{
+			for (auto &t : chr.transcripts)
+			{
+				if (genes.empty() or genes.back() != t.m_gene_id)
+				{
+					genes.push_back(t.m_gene_id);
+					std::push_heap(genes.begin(), genes.end());
+				}
+			}
+		}
+		std::sort_heap(genes.begin(), genes.end());
+		genes.erase(std::unique(genes.begin(), genes.end()), genes.end());
+
 		auto framefile = config.operands().front();
 
 		H5::H5File file(framefile, H5F_ACC_RDWR | H5F_ACC_CREAT);
 
-		for (int i = 0; auto &bamfile : config.operands())
+		hsize_t dims[3] = {
+			genes.size(), 4, kCodonCount
+		};
+		H5::DataSpace space(3, dims);
+
+		for (int i = 0; std::filesystem::path bamfile : config.operands())
 		{
 			if (i++ == 0) // skip first
 				continue;
@@ -573,9 +638,13 @@ int main(int argc, char *const argv[])
 
 			BamTools::BamReader br;
 			if (not br.Open(bamfile))
-				throw std::runtime_error("Error opening bamfile " + bamfile);
+				throw std::runtime_error("Error opening bamfile " + bamfile.string());
 
-			count_subsequences(br, transcripts, framefilter, min_aqual);
+			auto data = count_subsequences(br, transcripts, genes, framefilter, min_aqual);
+
+			H5::DataSet dataset = file.createDataSet("/" + bamfile.filename().replace_extension().string(),
+				H5::PredType::STD_I32LE, space);
+			dataset.write(data.data(), H5::PredType::NATIVE_INT);
 
 			break;
 		}
