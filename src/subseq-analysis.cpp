@@ -414,7 +414,7 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 	int n = 0;
 	while (r.GetNextAlignmentCore(al))
 	{
-		if ((n++ % 1000000) == 0 and n != 1)
+		if (VERBOSE > 0 and (n++ % 1000000) == 0 and n != 1)
 			std::clog << "processed " << (n - 1) << " alignments\n";
 
 		if (al.MapQuality < min_aqual)
@@ -568,7 +568,7 @@ int main(int argc, char *const argv[])
 		exit(0);
 	}
 
-	if (config.operands().size() != 2)
+	if (config.operands().size() < 2)
 	{
 		std::cout << config << "\n\nMissing input and output file\n";
 		exit(1);
@@ -621,6 +621,9 @@ int main(int argc, char *const argv[])
 
 		auto framefile = config.operands().front();
 
+		if (std::filesystem::exists(framefile))
+			std::filesystem::remove(framefile);
+
 		H5::H5File file(framefile, H5F_ACC_RDWR | H5F_ACC_CREAT);
 
 		hsize_t dims[3] = {
@@ -630,7 +633,7 @@ int main(int argc, char *const argv[])
 
 		for (int i = 0; std::filesystem::path bamfile : config.operands())
 		{
-			if (i++ == 0) // skip first
+			if (i++ == 0) // skip first operand
 				continue;
 
 			if (VERBOSE)
@@ -645,8 +648,6 @@ int main(int argc, char *const argv[])
 			H5::DataSet dataset = file.createDataSet("/" + bamfile.filename().replace_extension().string(),
 				H5::PredType::STD_I32LE, space);
 			dataset.write(data.data(), H5::PredType::NATIVE_INT);
-
-			break;
 		}
 	}
 	catch (const std::exception &ex)
