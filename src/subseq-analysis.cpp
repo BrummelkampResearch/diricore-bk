@@ -386,6 +386,47 @@ std::vector<Chrom> load_transcripts(const std::filesystem::path &file)
 
 // --------------------------------------------------------------------
 
+std::string getAlignedSequence(const BamTools::BamAlignment &ba)
+{
+	std::string result;
+	result.reserve(ba.Length);
+
+	for (auto si = ba.AlignedBases.begin(); auto c : ba.CigarData)
+	{
+		while (c.Length-- > 0)
+		{
+			if (c.Type == 'M')
+			{
+				if (not ba.IsReverseStrand())
+					result.push_back(*si++);
+				else
+				{
+					switch (std::toupper(*si++))
+					{
+						case 'A': result.push_back('T'); break;
+						case 'T': result.push_back('A'); break;
+						case 'C': result.push_back('G'); break;
+						case 'G': result.push_back('C'); break;
+						default: result.push_back(si[-1]);
+					}
+				}
+			}
+			else if (c.Type == 'S' or c.Type == 'H')
+			{
+				++si;
+				result.push_back('N');
+			}
+		}
+	}
+
+	if (ba.IsReverseStrand())
+		std::reverse(result.begin(), result.end());
+	
+	return result;
+}
+
+// --------------------------------------------------------------------
+
 CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transcripts,
 	const std::vector<std::string> &genes,
 	std::optional<int> framefilter, float min_aqual)
@@ -443,6 +484,7 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 		}
 
 		std::vector<StrandPosition> al_pos;
+		
 		for (uint32_t offset = al.Position; auto &c : al.CigarData)
 		{
 			if (c.Type == 'M')
@@ -472,14 +514,16 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 		// Finally build the char data
 		al.BuildCharData();
 
+		auto seq = getAlignedSequence(al);
+
 		for (auto &[id, transcript] : tix)
 		{
 			int64_t offset, pos;
 
 			if (al.IsReverseStrand())
-				pos = al_pos.back().end - 1;
+				pos = /* al_pos.back().end - 1 */al.Position + al.Length - 1;
 			else
-				pos = al_pos.front().begin;
+				pos = al.Position;
 
 			offset = transcript->to_transcript_pos(pos);
 			offset -= transcript->m_cdsbegin;
@@ -500,18 +544,24 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 			size_t gene_ix = std::lower_bound(genes.begin(), genes.end(), transcript->m_gene_id) - genes.begin();
 			assert(gene_ix < genes.size());
 
+			std::cout << '[';
+			for (auto l : kLookAtCodons)
+				std::cout << seq.substr(l * 3 - frame, 3) << ',';
+			std::cout << "]\n";
+
 			for (size_t lookat_ix = 0; lookat_ix < 4; ++lookat_ix)
 			{
 				auto l = kLookAtCodons[lookat_ix];
-				if (l * 3 - frame + 3 >= al.AlignedBases.length())
+				if (l * 3 - frame + 3 >= seq.length())
 					break;
 
-				auto codon = al.AlignedBases.substr(l * 3 - frame, 3);
+				auto codon = seq.substr(l * 3 - frame, 3);
 
 				auto codon_i = std::lower_bound(kCodons, kCodons + kCodonCount, codon);
 				if (codon_i == kCodons + kCodonCount)
 					continue;
 				auto codon_ix = codon_i - kCodons;
+
 
 				result.addone(gene_ix, lookat_ix, codon_ix);
 			}
@@ -544,7 +594,7 @@ int main(int argc, char *const argv[])
 		mcfp::make_option("version", "Print version"),
 
 		mcfp::make_option<std::string>("transcripts", "Transcripts file to use"),
-		mcfp::make_option<int>("frame-filter,f", "Frame filter"),
+		mcfp::make_option<int>("frame-filter,f", 0, "Frame filter"),
 		mcfp::make_option<float>("min-qual,a", 0.f, "Minimal read quality"),
 
 		mcfp::make_option("verbose,v", "verbose output"));
