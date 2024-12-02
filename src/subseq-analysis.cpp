@@ -670,7 +670,15 @@ int main(int argc, char *const argv[])
 		hsize_t dims[3] = {
 			genes.size(), 4, kCodonCount
 		};
+
+		hsize_t chunk_dims[3] = {
+			39, 4, kCodonCount
+		};
+
 		H5::DataSpace space(3, dims);
+		auto pList = std::make_unique<H5::DSetCreatPropList>();
+		pList->setChunk(3, chunk_dims);
+		pList->setDeflate(4);
 
 		for (int i = 0; std::filesystem::path bamfile : config.operands())
 		{
@@ -687,7 +695,7 @@ int main(int argc, char *const argv[])
 			auto data = count_subsequences(br, transcripts, genes, framefilter, min_aqual);
 
 			H5::DataSet dataset = file.createDataSet("/" + bamfile.filename().replace_extension().string(),
-				H5::PredType::STD_I32LE, space);
+				H5::PredType::STD_I32LE, space, *pList);
 			dataset.write(data.data(), H5::PredType::NATIVE_INT);
 		}
 	}
