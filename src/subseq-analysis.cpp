@@ -388,24 +388,7 @@ std::vector<Chrom> load_transcripts(const std::filesystem::path &file)
 
 std::string getAlignedSequence(const BamTools::BamAlignment &ba)
 {
-	std::string result;
-	result.reserve(ba.Length);
-
-	// for (auto si = ba.AlignedBases.begin(); auto c : ba.CigarData)
-	// {
-	// 	while (c.Length-- > 0)
-	// 	{
-	// 		if (c.Type == 'M')
-	// 			result.push_back(*si++);
-	// 		else if (c.Type == 'S' or c.Type == 'H')
-	// 		{
-	// 			++si;
-	// 			result.push_back('N');
-	// 		}
-	// 	}
-	// }
-
-	result = ba.QueryBases;
+	std::string result = ba.QueryBases;
 
 	if (ba.IsReverseStrand())
 	{
@@ -519,9 +502,6 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 		// Finally build the char data
 		al.BuildCharData();
 
-		if (al.Name == "NDX550250:471:H5J5JBGYW:1:13310:14223:19713")
-			std::cout <<  ".";
-
 		auto seq = getAlignedSequence(al);
 
 		std::set<int64_t> frames;
@@ -562,8 +542,6 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 		size_t gene_ix = std::lower_bound(genes.begin(), genes.end(), *gene_ids.begin()) - genes.begin();
 		assert(gene_ix < genes.size());
 
-		std::cout << al.Name << '\n';
-
 		for (size_t lookat_ix = 0; lookat_ix < 4; ++lookat_ix)
 		{
 			auto l = kLookAtCodons[lookat_ix];
@@ -577,7 +555,6 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 				continue;
 			auto codon_ix = codon_i - kCodons;
 
-			std::cout << gene_ix << ' ' << lookat_ix << ' ' << codon_ix << '\n';
 			result.addone(gene_ix, lookat_ix, codon_ix);
 		}
 	}
