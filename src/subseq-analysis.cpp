@@ -391,37 +391,42 @@ std::string getAlignedSequence(const BamTools::BamAlignment &ba)
 	std::string result;
 	result.reserve(ba.Length);
 
-	for (auto si = ba.AlignedBases.begin(); auto c : ba.CigarData)
-	{
-		while (c.Length-- > 0)
-		{
-			if (c.Type == 'M')
-			{
-				if (not ba.IsReverseStrand())
-					result.push_back(*si++);
-				else
-				{
-					switch (std::toupper(*si++))
-					{
-						case 'A': result.push_back('T'); break;
-						case 'T': result.push_back('A'); break;
-						case 'C': result.push_back('G'); break;
-						case 'G': result.push_back('C'); break;
-						default: result.push_back(si[-1]);
-					}
-				}
-			}
-			else if (c.Type == 'S' or c.Type == 'H')
-			{
-				++si;
-				result.push_back('N');
-			}
-		}
-	}
+	// for (auto si = ba.AlignedBases.begin(); auto c : ba.CigarData)
+	// {
+	// 	while (c.Length-- > 0)
+	// 	{
+	// 		if (c.Type == 'M')
+	// 			result.push_back(*si++);
+	// 		else if (c.Type == 'S' or c.Type == 'H')
+	// 		{
+	// 			++si;
+	// 			result.push_back('N');
+	// 		}
+	// 	}
+	// }
+
+	result = ba.QueryBases;
 
 	if (ba.IsReverseStrand())
-		std::reverse(result.begin(), result.end());
-	
+	{
+		std::string rs;
+		rs.reserve(result.length());
+
+		for (auto si = result.rbegin(); si != result.rend(); ++si)
+		{
+			switch (std::toupper(*si))
+			{
+				case 'A': rs.push_back('T'); break;
+				case 'T': rs.push_back('A'); break;
+				case 'C': rs.push_back('G'); break;
+				case 'G': rs.push_back('C'); break;
+				default: rs.push_back('N');
+			}
+		}
+
+		std::swap(result, rs);
+	}
+
 	return result;
 }
 
@@ -484,7 +489,7 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 		}
 
 		std::vector<StrandPosition> al_pos;
-		
+
 		for (uint32_t offset = al.Position; auto &c : al.CigarData)
 		{
 			if (c.Type == 'M')
@@ -514,6 +519,9 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 		// Finally build the char data
 		al.BuildCharData();
 
+		if (al.Name == "NDX550250:471:H5J5JBGYW:1:23103:2754:15763")
+			std::cout <<  ".";
+
 		auto seq = getAlignedSequence(al);
 
 		for (auto &[id, transcript] : tix)
@@ -521,7 +529,7 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 			int64_t offset, pos;
 
 			if (al.IsReverseStrand())
-				pos = /* al_pos.back().end - 1 */al.Position + al.Length - 1;
+				pos = al.GetEndPosition() - 1; //* al_pos.back().end - 1 */al.Position + al.Length - 1;
 			else
 				pos = al.Position;
 
@@ -530,7 +538,7 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 
 			auto cdslen = transcript->m_cdsend - transcript->m_cdsbegin;
 
-			if (offset < kRpfOverhangSize)
+			if (offset + kRpfOverhangSize < 0)
 				continue;
 
 			if (offset + kRpfOverhangSize >= cdslen)
@@ -544,10 +552,7 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 			size_t gene_ix = std::lower_bound(genes.begin(), genes.end(), transcript->m_gene_id) - genes.begin();
 			assert(gene_ix < genes.size());
 
-			std::cout << '[';
-			for (auto l : kLookAtCodons)
-				std::cout << seq.substr(l * 3 - frame, 3) << ',';
-			std::cout << "]\n";
+			std::cout << al.Name << '\n';
 
 			for (size_t lookat_ix = 0; lookat_ix < 4; ++lookat_ix)
 			{
@@ -562,7 +567,7 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 					continue;
 				auto codon_ix = codon_i - kCodons;
 
-
+				std::cout << gene_ix << ' ' << lookat_ix << ' ' << codon_ix << '\n';
 				result.addone(gene_ix, lookat_ix, codon_ix);
 			}
 		}
