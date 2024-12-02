@@ -519,17 +519,19 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 		// Finally build the char data
 		al.BuildCharData();
 
-		if (al.Name == "NDX550250:471:H5J5JBGYW:1:23103:2754:15763")
+		if (al.Name == "NDX550250:471:H5J5JBGYW:1:13310:14223:19713")
 			std::cout <<  ".";
 
 		auto seq = getAlignedSequence(al);
+
+		std::set<int64_t> frames;
 
 		for (auto &[id, transcript] : tix)
 		{
 			int64_t offset, pos;
 
 			if (al.IsReverseStrand())
-				pos = al.GetEndPosition() - 1; //* al_pos.back().end - 1 */al.Position + al.Length - 1;
+				pos = al.GetEndPosition() - 1;
 			else
 				pos = al.Position;
 
@@ -546,30 +548,37 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 
 			auto frame = offset % 3;
 
-			if (framefilter.has_value() and frame != *framefilter)
+			frames.insert(frame);
+		}
+
+		if (frames.size() != 1)
+			continue;
+
+		auto frame = *frames.begin();
+
+		if (framefilter.has_value() and frame != *framefilter)
+			continue;
+
+		size_t gene_ix = std::lower_bound(genes.begin(), genes.end(), *gene_ids.begin()) - genes.begin();
+		assert(gene_ix < genes.size());
+
+		std::cout << al.Name << '\n';
+
+		for (size_t lookat_ix = 0; lookat_ix < 4; ++lookat_ix)
+		{
+			auto l = kLookAtCodons[lookat_ix];
+			if (l * 3 - frame + 3 >= seq.length())
+				break;
+
+			auto codon = seq.substr(l * 3 - frame, 3);
+
+			auto codon_i = std::lower_bound(kCodons, kCodons + kCodonCount, codon);
+			if (codon_i == kCodons + kCodonCount)
 				continue;
+			auto codon_ix = codon_i - kCodons;
 
-			size_t gene_ix = std::lower_bound(genes.begin(), genes.end(), transcript->m_gene_id) - genes.begin();
-			assert(gene_ix < genes.size());
-
-			std::cout << al.Name << '\n';
-
-			for (size_t lookat_ix = 0; lookat_ix < 4; ++lookat_ix)
-			{
-				auto l = kLookAtCodons[lookat_ix];
-				if (l * 3 - frame + 3 >= seq.length())
-					break;
-
-				auto codon = seq.substr(l * 3 - frame, 3);
-
-				auto codon_i = std::lower_bound(kCodons, kCodons + kCodonCount, codon);
-				if (codon_i == kCodons + kCodonCount)
-					continue;
-				auto codon_ix = codon_i - kCodons;
-
-				std::cout << gene_ix << ' ' << lookat_ix << ' ' << codon_ix << '\n';
-				result.addone(gene_ix, lookat_ix, codon_ix);
-			}
+			std::cout << gene_ix << ' ' << lookat_ix << ' ' << codon_ix << '\n';
+			result.addone(gene_ix, lookat_ix, codon_ix);
 		}
 	}
 
