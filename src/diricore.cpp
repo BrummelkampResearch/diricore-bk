@@ -1,0 +1,368 @@
+/*-
+ * SPDX-License-Identifier: BSD-2-Clause
+ *
+ * Copyright (c) 2024 NKI/AVL, Netherlands Cancer Institute
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#include "config.hpp"
+#include "revision.hpp"
+
+#include "mrsrc.hpp"
+
+#include <date/date.h>
+#include <mcfp.hpp>
+#include <nlohmann/json.hpp>
+
+#include <chrono>
+#include <fstream>
+#include <iostream>
+#include <thread>
+
+#include <wait.h>
+
+using json = nlohmann::json;
+namespace fs = std::filesystem;
+
+// --------------------------------------------------------------------
+
+int VERBOSE = 0;
+
+// --------------------------------------------------------------------
+
+class diricore_project
+{
+  public:
+	diricore_project(const std::filesystem::path &dir);
+
+	void create(const fs::path &input_dir, const std::vector<fs::path> &fastq_files);
+
+  private:
+	void run_process(const std::string &script, std::vector<char const *> argv);
+	void open_log_file(const fs::path &log_file);
+
+	std::filesystem::path m_dir;
+	json m_manifest;
+};
+
+diricore_project::diricore_project(const std::filesystem::path &dir)
+	: m_dir(dir)
+{
+}
+
+void diricore_project::open_log_file(const fs::path &log_file)
+{
+	// open the log file
+	int fd_out = open(log_file.c_str(), O_CREAT | O_TRUNC | O_RDWR, 0644);
+	if (fd_out < 0)
+	{
+		std::clog << "Opening log file " << log_file << " failed\n";
+		exit(1);
+	}
+
+	// redirect stdout and stderr to the log file
+	dup2(fd_out, STDOUT_FILENO);
+	dup2(fd_out, STDERR_FILENO);
+
+	// close the actual file descriptors to avoid leaks
+	close(fd_out);
+}
+
+void diricore_project::create(const fs::path &input_dir, const std::vector<fs::path> &fastq_files)
+{
+	auto &config = mcfp::config::instance();
+
+	auto data_dir = config.get("data-dir");
+	auto species = config.get("species");
+	auto adapter = config.get("adapter");
+	auto reference = config.get("reference-" + species);
+	auto transcript = config.get("transcripts-" + species);
+
+	using namespace date;
+	using namespace std::chrono;
+
+	std::error_code ec;
+
+	fs::create_directories(m_dir, ec);
+
+	if (ec)
+		throw std::system_error(ec, "Error creating directory");
+
+	// Open log file
+
+	open_log_file(m_dir / "diricore.log");
+
+	std::clog
+		<< "Start processing dirircore\n"
+		<< floor<seconds>(std::chrono::system_clock::now()) << '\n';
+
+	// --------------------------------------------------------------------
+	// Create links to fastq files
+
+	fs::create_directory(m_dir / "fastq", ec);
+	if (ec)
+		throw std::system_error(ec, "Could not create directory");
+	
+	for (auto &fq : fastq_files)
+	{
+		if (fs::exists(m_dir / "fastq" / fq.filename(), ec))
+			fs::remove(m_dir / "fastq" / fq.filename(), ec);
+
+		fs::create_symlink(fq, m_dir / "fastq" / fq.filename(), ec);
+
+		if (ec)
+			throw std::system_error(ec, "Could not create directory");
+	}
+
+	// --------------------------------------------------------------------
+	// preprocessing first
+
+	run_process("run_preprocessing", { "--project", m_dir.filename().c_str(),
+										 "--diricore-dir", data_dir.c_str(),
+										 "--species", species.c_str(),
+										 "--adapter", adapter.c_str() });
+
+	// --------------------------------------------------------------------
+	// Then the alignment
+
+	run_process("run_alignment_with_STAR", { "--project", m_dir.filename().c_str(),
+											   "--reference", reference.c_str() });
+
+	// --------------------------------------------------------------------
+	// subsequence analysis
+
+	std::clog
+		<< std::string(80, '-') << '\n'
+		<< "Start subsequence analysis\n"
+		<< floor<seconds>(std::chrono::system_clock::now()) << '\n';
+
+	// --------------------------------------------------------------------
+	// Collect version info
+
+	run_process("collect_version_info", { (m_dir / "version_info.txt").c_str() });
+
+	// --------------------------------------------------------------------
+
+	std::clog << "End processing dirircore\n"
+			  << floor<seconds>(std::chrono::system_clock::now()) << '\n'
+			  << std::string(80, '-') << '\n';
+}
+
+void diricore_project::run_process(const std::string &script, std::vector<char const *> argv)
+{
+	using namespace date;
+	using namespace std::chrono;
+	using namespace std::literals;
+
+	// Extract script first
+
+	mrsrc::istream preprocess_script("scripts/" + script + ".sh");
+	if (not preprocess_script)
+		throw std::runtime_error("Missing resources");
+
+	std::string script_file = (m_dir / (script + ".sh")).string();
+	std::ofstream os(script_file);
+	os << preprocess_script.rdbuf();
+	os.close();
+
+	argv.insert(argv.begin(), script_file.c_str());
+	argv.insert(argv.begin(), "/bin/bash");
+	argv.push_back(nullptr);
+
+	// Log script
+
+	std::clog
+		<< std::string(80, '-') << '\n'
+		<< floor<seconds>(std::chrono::system_clock::now()) << '\n'
+		<< "Starting script:\n";
+
+	for (auto arg : argv)
+	{
+		std::clog << arg << " ";
+		if (arg == nullptr)
+		{
+			std::clog << "\n\n";
+			break;
+		}
+	}
+
+	// ready to roll
+	int ofd[2], err;
+
+	err = pipe2(ofd, O_CLOEXEC);
+	if (err < 0)
+		throw std::runtime_error("Pipe error: "s + strerror(errno));
+
+	int pid = fork();
+
+	if (pid == 0) // the child
+	{
+		setpgid(0, 0); // detach from the process group, create new
+
+		close(STDIN_FILENO);
+
+		dup2(ofd[1], STDOUT_FILENO);
+		dup2(ofd[1], STDERR_FILENO);
+		close(ofd[0]);
+		close(ofd[1]);
+
+		closefrom(STDERR_FILENO + 1);
+
+		const char *env[] = { nullptr };
+		(void)execve(argv.front(), const_cast<char *const *>(&argv[0]), const_cast<char *const *>(env));
+		exit(-1);
+	}
+
+	if (pid == -1)
+	{
+		close(ofd[0]);
+		close(ofd[1]);
+
+		throw std::runtime_error("fork failed: "s + strerror(errno));
+	}
+
+	close(ofd[1]);
+
+	for (;;)
+	{
+		char buffer[8192];
+
+		int r = read(ofd[0], buffer, sizeof(buffer));
+
+		if (r <= 0) // keep it simple
+			break;
+
+		std::clog.write(buffer, r);
+	}
+
+	close(ofd[0]);
+
+	// no zombies please, removed the WNOHANG. the forked application should really stop here.
+	int status = 0;
+	int r = waitpid(pid, &status, 0);
+
+	if (r == pid and WIFEXITED(status))
+		status = WEXITSTATUS(status);
+
+	if (status != 0)
+		throw std::runtime_error("Error executing script, result is " + std::to_string(status));
+}
+
+// --------------------------------------------------------------------
+
+int main(int argc, char *const argv[])
+{
+	auto &config = mcfp::config::instance();
+
+	config.set_ignore_unknown(true);
+
+	config.init("diricore [options] projectname input-dir",
+		mcfp::make_option("help,h", "Display help message"),
+		mcfp::make_option("version", "Print version"),
+
+		mcfp::make_option<std::string>("data-dir", "Directory containing diricore projects"),
+
+		mcfp::make_option<std::string>("species", "Species to use (human or mouse)"),
+		mcfp::make_option<std::string>("adapter", "Adapter sequence to use"),
+
+		mcfp::make_option<std::string>("reference-human", "Reference genome to use"),
+		mcfp::make_option<std::string>("transcripts-human", "Transcripts file to use"),
+
+		mcfp::make_option<int>("frame-filter,f", 0, "Frame filter"),
+		mcfp::make_option<float>("min-qual,a", 0.f, "Minimal read quality"),
+
+		mcfp::make_option("verbose,v", "verbose output"));
+
+	config.parse(argc, argv);
+
+	// --------------------------------------------------------------------
+
+	if (config.has("version"))
+	{
+		write_version_string(std::cout, config.has("verbose"));
+		exit(0);
+	}
+
+	if (config.has("help"))
+	{
+		std::cout << config << "\n"
+				  << "\n"
+				  << R"(This is a reimplementation of a set of python scripts that was part of diricore.)" << "\n"
+				  << "\n";
+		exit(0);
+	}
+
+	if (config.operands().size() != 2)
+	{
+		std::cerr << config << "\n"
+				  << "\n"
+				  << R"(Missing operands (project name, input dir).)" << "\n"
+				  << "\n";
+		exit(1);
+	}
+
+	VERBOSE = config.count("verbose");
+
+	// --------------------------------------------------------------------
+
+	try
+	{
+		std::error_code ec;
+		config.parse_config_file("config", "diricore.conf", { std::filesystem::current_path().string(), CONFIG_PATH }, ec);
+		if (ec and ec != mcfp::config_error::config_file_not_found)
+			throw std::system_error(ec, "Error parsing config file");
+
+		// --------------------------------------------------------------------
+
+		fs::path diricore_dir = config.get("data-dir");
+		if (not fs::is_directory(diricore_dir, ec))
+			throw std::system_error(ec, "Diricore data dir not found or not a directory");
+
+		std::vector<fs::path> fastq_files;
+		for (auto i = fs::directory_iterator(config.operands().back()); i != fs::directory_iterator(); ++i)
+		{
+			if (not i->is_regular_file())
+				continue;
+
+			if (not i->path().filename().string().ends_with(".fastq.gz"))
+				continue;
+
+			fastq_files.emplace_back(*i);
+		}
+
+		if (fastq_files.empty())
+			throw std::runtime_error("No fastq files found in " + config.operands().back());
+		
+		// --------------------------------------------------------------------
+
+		diricore_project project(diricore_dir / config.operands().front());
+
+		project.create(config.operands().back(), fastq_files);
+	}
+	catch (const std::exception &ex)
+	{
+		std::cerr << "\n\nException: " << ex.what() << '\n';
+		exit(1);
+	}
+
+	return 0;
+}

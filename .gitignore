@@ -5,3 +5,4 @@ src/config.hpp
 test/
 subseq-analysis.conf
 Homo_sapiens.GRCh38.113.gtf
+src/mrsrc.hpp

@@ -499,11 +499,6 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 		if (gene_ids.size() != 1)
 			continue;
 
-		// Finally build the char data
-		al.BuildCharData();
-
-		auto seq = getAlignedSequence(al);
-
 		std::set<int64_t> frames;
 
 		for (auto &[id, transcript] : tix)
@@ -538,6 +533,11 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 
 		if (framefilter.has_value() and frame != *framefilter)
 			continue;
+
+		// Finally build the char data
+		al.BuildCharData();
+
+		auto seq = getAlignedSequence(al);
 
 		size_t gene_ix = std::lower_bound(genes.begin(), genes.end(), *gene_ids.begin()) - genes.begin();
 		assert(gene_ix < genes.size());

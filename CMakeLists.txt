@@ -15,6 +15,7 @@ find_package(bamtools)
 find_package(libmcfp REQUIRED)
 find_package(HDF5 REQUIRED COMPONENTS C CXX)
 find_package(zeep REQUIRED)
+find_package(Mrc REQUIRED)
 
 set(CONFIG_PATH "${CMAKE_INSTALL_FULL_SYSCONFDIR}")
 
@@ -24,6 +25,21 @@ configure_file(${PROJECT_SOURCE_DIR}/src/config.hpp.in
 # Create a revision file, containing the current git version info, if any
 include(VersionString)
 write_version_header(${PROJECT_SOURCE_DIR}/src)
+
+# Resources
+
+mrc_write_header(${CMAKE_SOURCE_DIR}/src/mrsrc.hpp)
+
+# 
+add_executable(diricore
+	${PROJECT_SOURCE_DIR}/src/diricore.cpp)
+
+target_include_directories(diricore PRIVATE ${bamtools_INCLUDE_DIR})
+target_link_libraries(diricore bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)
+
+mrc_target_resources(diricore ${CMAKE_SOURCE_DIR}/scripts)
+
+# 
 
 add_executable(subseq_analysis
 	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
