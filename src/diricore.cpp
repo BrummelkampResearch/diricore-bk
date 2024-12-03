@@ -57,8 +57,8 @@ class diricore_project
 	void create(const fs::path &input_dir, const std::vector<fs::path> &fastq_files);
 
   private:
-	void run_process(const std::string &script, std::vector<char const *> argv);
-	void open_log_file(const fs::path &log_file);
+	void run_process(const std::string &script, std::vector<char const *> argv,
+		std::ostream &log);
 
 	std::filesystem::path m_dir;
 	json m_manifest;
@@ -67,24 +67,6 @@ class diricore_project
 diricore_project::diricore_project(const std::filesystem::path &dir)
 	: m_dir(dir)
 {
-}
-
-void diricore_project::open_log_file(const fs::path &log_file)
-{
-	// open the log file
-	int fd_out = open(log_file.c_str(), O_CREAT | O_TRUNC | O_RDWR, 0644);
-	if (fd_out < 0)
-	{
-		std::clog << "Opening log file " << log_file << " failed\n";
-		exit(1);
-	}
-
-	// redirect stdout and stderr to the log file
-	dup2(fd_out, STDOUT_FILENO);
-	dup2(fd_out, STDERR_FILENO);
-
-	// close the actual file descriptors to avoid leaks
-	close(fd_out);
 }
 
 void diricore_project::create(const fs::path &input_dir, const std::vector<fs::path> &fastq_files)
@@ -109,10 +91,11 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 
 	// Open log file
 
-	open_log_file(m_dir / "diricore.log");
+	std::ofstream log(m_dir / "diricore.log");
+	if (not log.is_open())
+		throw std::runtime_error("Error opening log file");
 
-	std::clog
-		<< "Start processing dirircore\n"
+	log << "Start processing dirircore\n"
 		<< floor<seconds>(std::chrono::system_clock::now()) << '\n';
 
 	// --------------------------------------------------------------------
@@ -139,35 +122,35 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	run_process("run_preprocessing", { "--project", m_dir.filename().c_str(),
 										 "--diricore-dir", data_dir.c_str(),
 										 "--species", species.c_str(),
-										 "--adapter", adapter.c_str() });
+										 "--adapter", adapter.c_str() }, log);
 
 	// --------------------------------------------------------------------
 	// Then the alignment
 
-	run_process("run_alignment_with_STAR", { "--project", m_dir.filename().c_str(),
-											   "--reference", reference.c_str() });
+	run_process("run_alignment_with_STAR", { "--project", m_dir.c_str(),
+											   "--reference", reference.c_str() }, log);
 
 	// --------------------------------------------------------------------
 	// subsequence analysis
 
-	std::clog
-		<< std::string(80, '-') << '\n'
+	log << std::string(80, '-') << '\n'
 		<< "Start subsequence analysis\n"
 		<< floor<seconds>(std::chrono::system_clock::now()) << '\n';
 
 	// --------------------------------------------------------------------
 	// Collect version info
 
-	run_process("collect_version_info", { (m_dir / "version_info.txt").c_str() });
+	run_process("collect_version_info", { (m_dir / "version_info.txt").c_str() }, log);
 
 	// --------------------------------------------------------------------
 
-	std::clog << "End processing dirircore\n"
+	log << "End processing dirircore\n"
 			  << floor<seconds>(std::chrono::system_clock::now()) << '\n'
 			  << std::string(80, '-') << '\n';
 }
 
-void diricore_project::run_process(const std::string &script, std::vector<char const *> argv)
+void diricore_project::run_process(const std::string &script, std::vector<char const *> argv,
+	std::ostream &log)
 {
 	using namespace date;
 	using namespace std::chrono;
@@ -188,8 +171,29 @@ void diricore_project::run_process(const std::string &script, std::vector<char c
 	argv.insert(argv.begin(), "/bin/bash");
 	argv.push_back(nullptr);
 
-	// Log script
+	// --------------------------------------------------------------------
 
+	sigset_t new_mask, old_mask;
+	sigfillset(&new_mask);
+	pthread_sigmask(SIG_BLOCK, &new_mask, &old_mask);
+	pthread_sigmask(SIG_SETMASK, &old_mask, 0);
+
+	// Wait for signal indicating time to shut down.
+	sigset_t wait_mask;
+	sigemptyset(&wait_mask);
+	sigaddset(&wait_mask, SIGINT);
+	sigaddset(&wait_mask, SIGHUP);
+	sigaddset(&wait_mask, SIGQUIT);
+	sigaddset(&wait_mask, SIGTERM);
+	sigaddset(&wait_mask, SIGCHLD);
+	pthread_sigmask(SIG_BLOCK, &wait_mask, 0);
+
+	// sigwait(&wait_mask, &sig);
+
+	// Log script
+	log << std::string(80, '-') << '\n'
+		<< floor<seconds>(std::chrono::system_clock::now()) << '\n'
+		<< "Starting script:\n";
 	std::clog
 		<< std::string(80, '-') << '\n'
 		<< floor<seconds>(std::chrono::system_clock::now()) << '\n'
@@ -252,6 +256,7 @@ void diricore_project::run_process(const std::string &script, std::vector<char c
 			break;
 
 		std::clog.write(buffer, r);
+		log.write(buffer, r);
 	}
 
 	close(ofd[0]);
@@ -259,6 +264,8 @@ void diricore_project::run_process(const std::string &script, std::vector<char c
 	// no zombies please, removed the WNOHANG. the forked application should really stop here.
 	int status = 0;
 	int r = waitpid(pid, &status, 0);
+
+	pthread_sigmask(SIG_SETMASK, &old_mask, 0);
 
 	if (r == pid and WIFEXITED(status))
 		status = WEXITSTATUS(status);

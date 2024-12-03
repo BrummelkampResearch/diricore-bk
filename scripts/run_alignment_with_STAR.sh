@@ -79,7 +79,7 @@ align_file () {
 
     echo "Starting alignment of file: $bn";
 
-	STAR --genomeDir "$REF" \
+	STAR --genomeDir "${reference}" \
 		--runThreadN 12 \
 		--readFilesIn "${fn}" \
 		--readFilesCommand zcat \
