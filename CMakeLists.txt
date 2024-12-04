@@ -31,6 +31,7 @@ write_version_header(${PROJECT_SOURCE_DIR}/src)
 mrc_write_header(${CMAKE_SOURCE_DIR}/src/mrsrc.hpp)
 
 # 
+
 add_executable(diricore
 	${PROJECT_SOURCE_DIR}/src/diricore.cpp
 	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
@@ -39,6 +40,41 @@ target_include_directories(diricore PRIVATE ${bamtools_INCLUDE_DIR})
 target_link_libraries(diricore bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)
 
 mrc_target_resources(diricore ${CMAKE_SOURCE_DIR}/scripts)
+
+# yarn rules for javascripts
+
+find_program(YARN yarn REQUIRED)
+
+set(webpack_input
+	${CMAKE_CURRENT_SOURCE_DIR}/webapp/index.js
+	${CMAKE_CURRENT_SOURCE_DIR}/webapp/style.scss
+	${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js
+)
+
+set(webpack_output ${CMAKE_CURRENT_SOURCE_DIR}/docroot/scripts/index.js)
+
+add_custom_command(
+	OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/docroot/scripts/index.js
+	BYPRODUCTS 
+	DEPENDS ${webpack_input}
+	COMMAND ${YARN} run $<IF:$<CONFIG:Debug>,build,build-production>
+	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+	VERBATIM)
+
+add_custom_target(webpack DEPENDS ${webpack_output})
+
+add_executable(diricored
+	${PROJECT_SOURCE_DIR}/src/diricored.cpp
+	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
+
+target_include_directories(diricored PRIVATE ${bamtools_INCLUDE_DIR})
+target_link_libraries(diricored bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)
+
+add_dependencies(diricored webpack)
+
+mrc_target_resources(diricored
+	${PROJECT_SOURCE_DIR}/docroot/
+	)
 
 #
 

@@ -1,0 +1,228 @@
+/*-
+ * SPDX-License-Identifier: BSD-2-Clause
+ * 
+ * Copyright (c) 2024 NKI/AVL, Netherlands Cancer Institute
+ * 
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ * 
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ * 
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#include <mcfp.hpp>
+
+#include <zeep/crypto.hpp>
+#include <zeep/http/daemon.hpp>
+#include <zeep/http/html-controller.hpp>
+#include <zeep/http/rest-controller.hpp>
+#include <zeep/json/serializer.hpp>
+
+#include <archive.h>
+#include <archive_entry.h>
+
+#include "mrsrc.hpp"
+#include "revision.hpp"
+
+#include <condition_variable>
+#include <iostream>
+#include <mutex>
+#include <queue>
+#include <thread>
+
+namespace fs = std::filesystem;
+
+// --------------------------------------------------------------------
+
+struct Project
+{
+	std::string name;
+
+	template<typename Archive>
+	void serialize(Archive& ar, unsigned long version)
+	{
+		ar & zeep::name_value_pair("name", name);
+	}
+};
+
+// --------------------------------------------------------------------
+
+class diricore_web_controller : public zeep::http::html_controller
+{
+  public:
+	diricore_web_controller()
+	{
+		auto &config = mcfp::config::instance();
+
+		m_diricore_dir = config.get("data-dir");
+
+		map_get("", &diricore_web_controller::index);
+
+		mount("{css,scripts,fonts,images,favicon}/", &diricore_web_controller::handle_file);
+	}
+
+	void init_scope(zeep::http::scope &scope)
+	{
+		using json = zeep::json::element;
+
+		std::vector<Project> projects;
+
+		for (auto pi = fs::directory_iterator(m_diricore_dir); pi != fs::directory_iterator(); ++pi)
+		{
+			if (not pi->is_directory())
+				continue;
+			
+			std::error_code ec;
+			if (not fs::exists(pi->path() / "frames.h5"))
+				continue;
+			
+			projects.emplace_back(pi->path().filename().string());
+		}
+
+		json j_projects;
+		to_element(j_projects, projects);
+		scope.put("projects", j_projects);
+	}
+
+
+	zeep::http::reply index(const zeep::http::scope &scope);
+
+  private:
+	fs::path m_diricore_dir;
+};
+
+zeep::http::reply diricore_web_controller::index(const zeep::http::scope &scope)
+{
+	zeep::http::scope sub(scope);
+
+	return get_template_processor().create_reply_from_template("index", sub);
+}
+
+// --------------------------------------------------------------------
+
+int main(int argc, char *const argv[])
+{
+	int result = 0;
+
+	auto &config = mcfp::config::instance();
+
+	config.set_ignore_unknown(true);
+
+	config.init("diricored [options] command",
+		mcfp::make_option("help,h", "Display help message"),
+		mcfp::make_option("verbose,v", "Verbose output"),
+		mcfp::make_option("version", "Show version information"),
+
+		mcfp::make_option<std::string>("data-dir", "Diricore data directory"),
+
+		mcfp::make_option<std::string>("address", "0.0.0.0", "External address"),
+		mcfp::make_option<uint16_t>("port", 3001, "Port to listen to"),
+		mcfp::make_option("no-daemon,F", "Do not fork into background"),
+		mcfp::make_option<std::string>("user,u", "www-data", "User to run the daemon"),
+		mcfp::make_option<std::string>("context", "The external address for this service"));
+
+	std::error_code ec;
+	config.parse(argc, argv, ec);
+	if (ec)
+	{
+		std::cerr << "Error parsing arguments: " << ec.message() << std::endl;
+		return 1;
+	}
+
+	if (config.has("version"))
+	{
+		write_version_string(std::cout, config.has("verbose"));
+		return 0;
+	}
+
+	if (config.operands().size() != 1 or config.has("help"))
+	{
+		std::cout << config << std::endl
+				  << R"(
+Command should be either:
+
+    start     start a new server
+    stop      stop a running server
+    status    get the status of a running server
+    reload    restart a running server with new options
+				)" << std::endl;
+
+		return config.has("help") ? 0 : 1;
+	}
+
+	config.parse_config_file("config", "diricore.conf", { ".", "/etc" }, ec);
+	if (ec)
+	{
+		std::cerr << "Error parsing config file: " << ec.message() << std::endl;
+		return 1;
+	}
+
+	zeep::http::daemon server([&config]()
+		{
+			auto s = new zeep::http::server("docroot");
+
+			// data_service::init();
+
+			if (config.has("context"))
+				s->set_context_name(config.get("context"));
+
+#ifndef NDEBUG
+			s->set_template_processor(new zeep::http::file_based_html_template_processor("docroot"));
+#else
+			s->set_template_processor(new zeep::http::rsrc_based_html_template_processor());
+#endif
+
+			// s->add_controller(new ab_rest_controller());
+			s->add_controller(new diricore_web_controller());
+
+			return s; },
+		"diricore");
+
+	std::string command = config.operands().front();
+
+	if (command == "start")
+	{
+		std::string address = config.get("address");
+		uint16_t port = config.get<uint16_t>("port");
+
+		if (address.find(':') != std::string::npos)
+			std::cout << "starting server at http://[" << address << "]:" << port << '/' << std::endl;
+		else
+			std::cout << "starting server at http://" << address << ':' << port << '/' << std::endl;
+
+		if (config.has("no-daemon"))
+			result = server.run_foreground(address, port);
+		else
+		{
+			std::string user = config.get("user");
+			result = server.start(address, port, 2, user);
+		}
+	}
+	else if (command == "stop")
+		result = server.stop();
+	else if (command == "status")
+		result = server.status();
+	else if (command == "reload")
+		result = server.reload();
+	else
+	{
+		std::cerr << "Invalid command" << std::endl;
+		result = 1;
+	}
+
+	return result;
+}
