@@ -206,8 +206,8 @@ void diricore_project::run_process(const std::string &script, std::vector<char c
 		<< "Starting script:\n";
 
 	for (bool first = true; auto arg : argv)
-		std::clog << (std::exchange(first, false) ? "" : " ") << arg;
-	std::clog << "\n";
+		log << (std::exchange(first, false) ? "" : " ") << arg;
+	log << "\n";
 
 	// ready to roll
 	int ofd[2], err;
