@@ -31,12 +31,25 @@
 #include <optional>
 #include <vector>
 
+#include <zeep/nvp.hpp>
+
 void run_subsequence_analysis(const std::filesystem::path &project,
 	 const std::filesystem::path &transcripts, std::optional<int> frame_filter,
 	 float min_aqual, std::ostream &log);
 
 // --------------------------------------------------------------------
 
-std::vector<float> load_subsequence_shift_data(const std::filesystem::path &project,
+struct SubSequenceShifts
+{
+	int gene_count;
+	std::vector<float> shifts;
+
+	template<typename Archive>
+	void serialize(Archive& ar, unsigned long version)
+	{
+		ar & zeep::name_value_pair("gene_count", gene_count) & zeep::name_value_pair("shifts", shifts);
+	}
+};
+
+SubSequenceShifts load_subsequence_shift_data(const std::filesystem::path &project,
 	const std::string &dataset, const std::string &control, int min_reads, int lookahead);
-	

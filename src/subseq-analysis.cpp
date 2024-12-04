@@ -812,11 +812,14 @@ void run_subsequence_analysis(const fs::path &project,
 
 // --------------------------------------------------------------------
 
-std::vector<float> load_subsequence_shift_data(const std::filesystem::path &project,
+SubSequenceShifts load_subsequence_shift_data(const std::filesystem::path &project,
 	const std::string &dataset, const std::string &control, int min_reads, int lookahead)
 {
 	if (lookahead < 3 or lookahead > 6)
 		throw std::invalid_argument("Lookahead not in range [3-6]");
+	
+	// as index
+	lookahead -= 3;
 
 	H5::H5File file(project / "frames.h5", H5F_ACC_RDONLY);
 	H5::DataSet dataset1 = file.openDataSet("/" + dataset);
@@ -846,6 +849,8 @@ std::vector<float> load_subsequence_shift_data(const std::filesystem::path &proj
 
 	std::vector<float> ds(dim1[2], 0), cs(dim1[2], 0);
 
+	SubSequenceShifts result{};
+
 	for (size_t g_ix = 0; g_ix < dim1[0]; ++g_ix)
 	{
 		size_t GC_1 = 0, GC_2 = 0;
@@ -858,6 +863,8 @@ std::vector<float> load_subsequence_shift_data(const std::filesystem::path &proj
 
 		if (GC_1 < min_reads or GC_2 < min_reads)
 			continue;
+		
+		++result.gene_count;
 
 		// Normalize data
 		for (size_t codon_ix = 0; codon_ix < dim1[2]; ++codon_ix)
@@ -871,15 +878,19 @@ std::vector<float> load_subsequence_shift_data(const std::filesystem::path &proj
 		}
 	}
 
-	for (auto dv : ds)
-		dv /= ds.size();
-	
-	for (auto cv : cs)
-		cv /= cs.size();
-	
-	std::vector<float> result(dim1[2]);
-	for (size_t i = 0; i < dim1[2]; ++i)
-		result[i] = (ds[i] - cs[i]) / cs[i];
+	if (result.gene_count > 0)
+	{
+		for (auto &dv : ds)
+			dv /= ds.size();
+		
+		for (auto &cv : cs)
+			cv /= cs.size();
+		
+		result.shifts.resize(dim1[2]);
+
+		for (size_t i = 0; i < dim1[2]; ++i)
+			result.shifts[i] = cs[i] ? (ds[i] - cs[i]) / cs[i] : 0;
+	}
 
 	return result;
 }

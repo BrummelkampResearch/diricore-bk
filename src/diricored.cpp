@@ -75,7 +75,7 @@ class diricore_web_controller : public zeep::http::html_controller
 		map_get("", &diricore_web_controller::index);
 
 		map_get("project", &diricore_web_controller::get_project, "id");
-		map_get("subsequencedata", &diricore_web_controller::subsequencedata, "project", "dataset", "control", "min_reads", "lookahead");
+		map_get("subsequencedata", &diricore_web_controller::subsequencedata, "project", "dataset", "control", "min-reads", "lookahead");
 
 		mount("{css,scripts,fonts,images,favicon}/", &diricore_web_controller::handle_file);
 	}
@@ -146,8 +146,8 @@ zeep::http::reply diricore_web_controller::subsequencedata(const zeep::http::sco
 		const std::string &dataset_id, const std::string &control_id, int min_reads, int lookahead)
 {
 	zeep::json::element data;
-	for (auto f : load_subsequence_shift_data(m_diricore_dir / project_id, dataset_id, control_id, min_reads, lookahead))
-		data.push_back(f);
+	auto sssd = load_subsequence_shift_data(m_diricore_dir / project_id, dataset_id, control_id, min_reads, lookahead);
+	to_element(data, sssd);
 
 	zeep::http::reply result{zeep::http::ok};
 	result.set_content(data);

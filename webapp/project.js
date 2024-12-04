@@ -3,9 +3,15 @@ import './style.scss';
 
 import * as d3 from "d3";
 
+const CODONS = [
+	"AAA", "AAC", "AAG", "AAT", "ACA", "ACC", "ACG", "ACT", "AGA", "AGC", "AGG", "AGT", "ATA", "ATC", "ATG", "ATT",
+	"CAA", "CAC", "CAG", "CAT", "CCA", "CCC", "CCG", "CCT", "CGA", "CGC", "CGG", "CGT", "CTA", "CTC", "CTG", "CTT",
+	"GAA", "GAC", "GAG", "GAT", "GCA", "GCC", "GCG", "GCT", "GGA", "GGC", "GGG", "GGT", "GTA", "GTC", "GTG", "GTT",
+	"TAA", "TAC", "TAG", "TAT", "TCA", "TCC", "TCG", "TCT", "TGA", "TGC", "TGG", "TGT", "TTA", "TTC", "TTG", "TTT"
+];
+
 class Plot {
-	constructor(svg)
-	{
+	constructor(svg) {
 		this.svg = d3.select(svg);
 
 		this.dataset_id = null;
@@ -15,7 +21,7 @@ class Plot {
 		const bBoxWidth = 1024; //plotContainerNode.clientWidth;
 		const bBoxHeight = 600; //plotContainerNode.clientHeight;
 
-		this.margin = { top: 30, right: 50, bottom: 30, left: 50 };
+		this.margin = { top: 30, right: 50, bottom: 40, left: 50 };
 		this.width = bBoxWidth - this.margin.left - this.margin.right;
 		this.height = bBoxHeight - this.margin.top - this.margin.bottom;
 
@@ -74,15 +80,14 @@ class Plot {
 	}
 
 	selectControl(id) {
-		this.control_id = id; 
+		this.control_id = id;
 		this.update();
 	}
 
 	async update() {
 		const div = document.getElementById("plot");
 
-		if (this.dataset_id === null || this.control_id === null)
-		{
+		if (this.dataset_id === null || this.control_id === null || this.control_id === this.dataset_id) {
 			div.classList.remove("has-data");
 			return;
 		}
@@ -102,10 +107,64 @@ class Plot {
 		else if (document.getElementById("btn-6").checked)
 			lookahead = 6;
 
-		const data = await fetch(`subsequencedata?project=${project_id}&dataset=${this.dataset_id}&control=${this.control_id}&min-reads=${min_reads}&lookahead=${lookahead}`);
+		const data = await fetch(`subsequencedata?project=${project_id}&dataset=${this.dataset_id}&control=${this.control_id}&min-reads=${min_reads}&lookahead=${lookahead}`)
+			.then(r => {
+				if (r.ok)
+					return r.json();
+				else
+					throw `Error fetching data, status code was ${r.status}`;
+			});
 
 		console.log(data);
 
+		const geneCount = document.getElementById("gene-count");
+		geneCount.textContent = data.gene_count;
+
+		const shifts = [];
+
+		for (let i = 0; i < 64; ++i)
+			shifts.push({
+				x: CODONS[i],
+				y: data.shifts[i]
+			});
+		//
+
+		const x = d3.scaleBand()
+			.domain(CODONS)
+			.range([0, this.width])
+			.padding(0.1);
+
+		const xAxis = d3.axisBottom(x).tickSizeOuter(0);
+
+		this.gX.call(xAxis).selectAll("text")
+			.style("text-anchor", "end")
+			.attr("dx", "-.8em")
+			.attr("dy", ".15em")
+			.attr("transform", "rotate(-65)");;
+
+		const y = d3.scaleLinear()
+			.domain([-2, 2]).nice()
+			.range([this.height, 0]);
+
+		const yAxis = d3.axisLeft(y).tickSizeOuter(0);
+		this.gY.call(yAxis);
+
+		const bar = this.plotData.selectAll("rect")
+			.data(shifts)
+		
+		bar.enter()
+			.append("rect")
+			.attr("fill", "steelblue")
+			.merge(bar)
+			.transition()
+			.duration(250)
+			.attr("x", d => x(d.x))
+			.attr("y", d => y(d.y < 0 ? 0 : d.y))
+			.attr("height", d => Math.abs(y(0) - y(d.y)))
+			.attr("width", x.bandwidth());
+		
+		bar.exit()
+			.remove();
 	}
 }
 
@@ -123,14 +182,24 @@ window.addEventListener("load", () => {
 
 	datasetList.addEventListener("change", () => {
 		plot.selectDataset(datasetList.value === "Choose..." ? null : datasetList.value);
-	})	
+	})
 
 	controlList.addEventListener("change", () => {
-		plot.selectControl(controlList.value === "Choose..." ? null : datasetList.value);
-	})	
+		plot.selectControl(controlList.value === "Choose..." ? null : controlList.value);
+	})
 
 	datasetList.value = 'Choose...';
 	controlList.value = 'Choose...';
+
+	const minReads = document.getElementById("min-reads");
+	minReads.addEventListener("change", () => {
+		plot.update();
+	})
+
+	for (let i = 3; i <= 6; ++i) {
+		const btn = document.getElementById(`btn-${i}`);
+		btn.addEventListener("click", () => { plot.update(); })
+	}
 
 	// const projectList = document.getElementById("projectList");
 	// projectList.addEventListener("change", () => {
