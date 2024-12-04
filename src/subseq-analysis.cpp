@@ -783,7 +783,7 @@ void run_subsequence_analysis(const fs::path &project,
 				continue;
 
 			auto bamfile = bi->path();
-
+			
 			log << "Processing " << bamfile << "\n";
 
 			BamTools::BamReader br;
@@ -792,7 +792,9 @@ void run_subsequence_analysis(const fs::path &project,
 
 			auto data = count_subsequences(br, transcripts, genes, frame_filter, min_aqual, log);
 
-			H5::DataSet dataset = file.createDataSet("/" + bamfile.filename().replace_extension().string(),
+			auto datasetname = bamfile.parent_path().filename().string();
+
+			H5::DataSet dataset = file.createDataSet("/" + datasetname,
 				H5::PredType::STD_I32LE, space, *pList);
 			dataset.write(data.data(), H5::PredType::NATIVE_INT);
 			dataset.close();
