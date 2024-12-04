@@ -47,6 +47,7 @@ find_program(YARN yarn REQUIRED)
 
 set(webpack_input
 	${CMAKE_CURRENT_SOURCE_DIR}/webapp/index.js
+	${CMAKE_CURRENT_SOURCE_DIR}/webapp/project.js
 	${CMAKE_CURRENT_SOURCE_DIR}/webapp/style.scss
 	${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js
 )

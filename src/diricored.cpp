@@ -37,6 +37,7 @@
 
 #include "mrsrc.hpp"
 #include "revision.hpp"
+#include "subseq-analysis.hpp"
 
 #include <condition_variable>
 #include <iostream>
@@ -74,6 +75,7 @@ class diricore_web_controller : public zeep::http::html_controller
 		map_get("", &diricore_web_controller::index);
 
 		map_get("project", &diricore_web_controller::get_project, "id");
+		map_get("subsequencedata", &diricore_web_controller::subsequencedata, "project", "dataset", "control", "min_reads", "lookahead");
 
 		mount("{css,scripts,fonts,images,favicon}/", &diricore_web_controller::handle_file);
 	}
@@ -101,9 +103,10 @@ class diricore_web_controller : public zeep::http::html_controller
 		scope.put("projects", j_projects);
 	}
 
-
 	zeep::http::reply index(const zeep::http::scope &scope);
 	zeep::http::reply get_project(const zeep::http::scope &scope, const std::string &project_id);
+	zeep::http::reply subsequencedata(const zeep::http::scope &scope, const std::string &project_id,
+		const std::string &dataset_id, const std::string &control_id, int min_reads, int lookahead);
 
   private:
 	fs::path m_diricore_dir;
@@ -122,10 +125,33 @@ zeep::http::reply diricore_web_controller::get_project(const zeep::http::scope &
 
 	auto dir = m_diricore_dir / id;
 
-	
+	Project project{ id };
 
+	for (auto di = fs::directory_iterator(dir / "STAR"); di != fs::directory_iterator(); ++di)
+	{
+		if (not di->is_directory())
+			continue;
+		
+		project.datasets.emplace_back(di->path().filename().string());
+	}
+
+	zeep::json::element j_project;
+	to_element(j_project, project);
+	sub.put("project", j_project);
 
 	return get_template_processor().create_reply_from_template("project", sub);
+}
+
+zeep::http::reply diricore_web_controller::subsequencedata(const zeep::http::scope &scope, const std::string &project_id,
+		const std::string &dataset_id, const std::string &control_id, int min_reads, int lookahead)
+{
+	zeep::json::element data;
+	for (auto f : load_subsequence_shift_data(m_diricore_dir / project_id, dataset_id, control_id, min_reads, lookahead))
+		data.push_back(f);
+
+	zeep::http::reply result{zeep::http::ok};
+	result.set_content(data);
+	return result;
 }
 
 // --------------------------------------------------------------------

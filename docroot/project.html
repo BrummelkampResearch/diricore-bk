@@ -8,7 +8,11 @@
 
 	<title>Diricore - Brummelkamp edition</title>
 
-	<script defer="defer" z2:src="@{/scripts/index.js}"></script>
+	<script defer="defer" z2:src="@{/scripts/project.js}"></script>
+
+	<script z2:inline="javascript">
+		const project_id = /*[[${project.name}]]*/ null;
+	</script>
 
 	<link rel="stylesheet" z2:href="@{/scripts/index.css}" />
 </head>
@@ -22,7 +26,7 @@
 			<div class="input-group-text" for="datasetList">dataset</div>
 			<select class="form-select" id="datasetList">
 				<option>Choose...</option>
-				<option z2:each="dataset: ${project.datasets}" z2:attr="data-dataset=${dataset.name}" z2:text="${dataset.name}"></option>
+				<option z2:each="dataset: ${project.datasets}" z2:attr="data-dataset=${dataset}" z2:text="${dataset}"></option>
 			</select>
 		</div>
 
@@ -30,8 +34,38 @@
 			<div class="input-group-text" for="controlList">control</div>
 			<select class="form-select" id="controlList">
 				<option>Choose...</option>
-				<option z2:each="control: ${project.datasets}" z2:attr="data-control=${control.name}" z2:text="${control.name}"></option>
+				<option z2:each="control: ${project.datasets}" z2:attr="data-control=${control}" z2:text="${control}"></option>
 			</select>
+		</div>
+
+		<hr/>
+
+		<div class="input-group input-group-sm mt-2">
+			<div class="input-group-text">lookahead</div>
+			<div class="btn-group btn-group-sm" role="group" data-toggle="buttons">
+				<input type="radio" class="btn-check" name="lookahead" autocomplete="off" id="btn-3" checked="checked" />
+				<label for="btn-3" class="btn btn-secondary">3</label>
+
+				<input type="radio" class="btn-check" name="lookahead" autocomplete="off" id="btn-4" />
+				<label for="btn-4" class="btn btn-secondary">4</label>
+
+				<input type="radio" class="btn-check" name="lookahead" autocomplete="off" id="btn-5" />
+				<label for="btn-5" class="btn btn-secondary">5</label>
+
+				<input type="radio" class="btn-check" name="lookahead" autocomplete="off" id="btn-6" />
+				<label for="btn-6" class="btn btn-secondary">6</label>
+			</div>
+		</div>
+
+		<div class="input-group input-group-sm mt-2">
+			<label class="input-group-text" for='min-reads'>min reads</label>
+			<input type="number" min="0" max="100000" step="1" id="min-reads" maxlength="8" size="5"
+				placeholder="100" class="form-control" value="100" />
+		</div>
+
+
+		<div class="plot no-data mt-5" id="plot">
+			<svg width="1024px" height="600px" id="plot-svg"></svg>
 		</div>
 
 	</div>

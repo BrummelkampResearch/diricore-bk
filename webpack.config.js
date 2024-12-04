@@ -11,7 +11,8 @@ module.exports = (env) => {
 
 	const webpackConf = {
 		entry: {
-			index: SCRIPTS + "index.js"
+			index: SCRIPTS + "index.js",
+			project: SCRIPTS + "project.js"
 		},
 		
 		devServer: {

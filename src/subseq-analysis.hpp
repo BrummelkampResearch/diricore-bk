@@ -29,8 +29,14 @@
 #include <iostream>
 #include <filesystem>
 #include <optional>
+#include <vector>
 
 void run_subsequence_analysis(const std::filesystem::path &project,
 	 const std::filesystem::path &transcripts, std::optional<int> frame_filter,
 	 float min_aqual, std::ostream &log);
 
+// --------------------------------------------------------------------
+
+std::vector<float> load_subsequence_shift_data(const std::filesystem::path &project,
+	const std::string &dataset, const std::string &control, int min_reads, int lookahead);
+	

@@ -51,3 +51,13 @@ $bootstrap-icons-font-dir: "~bootstrap-icons/font/fonts";
 		white-space: pre;
 	}
 }
+
+// plot
+
+div.plot {
+	display: none;
+
+	&.has-data {
+		display: block;
+	}
+}
