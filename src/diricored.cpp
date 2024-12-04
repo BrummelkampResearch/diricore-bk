@@ -51,11 +51,12 @@ namespace fs = std::filesystem;
 struct Project
 {
 	std::string name;
+	std::vector<std::string> datasets;
 
 	template<typename Archive>
 	void serialize(Archive& ar, unsigned long version)
 	{
-		ar & zeep::name_value_pair("name", name);
+		ar & zeep::name_value_pair("name", name) & zeep::name_value_pair("datasets", datasets);
 	}
 };
 
@@ -71,6 +72,8 @@ class diricore_web_controller : public zeep::http::html_controller
 		m_diricore_dir = config.get("data-dir");
 
 		map_get("", &diricore_web_controller::index);
+
+		map_get("project", &diricore_web_controller::get_project, "id");
 
 		mount("{css,scripts,fonts,images,favicon}/", &diricore_web_controller::handle_file);
 	}
@@ -100,6 +103,7 @@ class diricore_web_controller : public zeep::http::html_controller
 
 
 	zeep::http::reply index(const zeep::http::scope &scope);
+	zeep::http::reply get_project(const zeep::http::scope &scope, const std::string &project_id);
 
   private:
 	fs::path m_diricore_dir;
@@ -110,6 +114,18 @@ zeep::http::reply diricore_web_controller::index(const zeep::http::scope &scope)
 	zeep::http::scope sub(scope);
 
 	return get_template_processor().create_reply_from_template("index", sub);
+}
+
+zeep::http::reply diricore_web_controller::get_project(const zeep::http::scope &scope, const std::string &id)
+{
+	zeep::http::scope sub(scope);
+
+	auto dir = m_diricore_dir / id;
+
+	
+
+
+	return get_template_processor().create_reply_from_template("project", sub);
 }
 
 // --------------------------------------------------------------------

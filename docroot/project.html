@@ -1,0 +1,42 @@
+<!DOCTYPE html SYSTEM "about:legacy-compat">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:z2="http://www.hekkelman.com/libzeep/m2" lang="nl">
+
+<head z2:replace="~{head::head(~{::title},~{::head/script})}">
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+
+	<title>Diricore - Brummelkamp edition</title>
+
+	<script defer="defer" z2:src="@{/scripts/index.js}"></script>
+
+	<link rel="stylesheet" z2:href="@{/scripts/index.css}" />
+</head>
+
+<body class="site">
+	<nav z2:replace="~{menu :: navbar('index')}"></nav>
+
+	<div class="container site-content">
+
+		<div class="input-group input-group-sm mt-3">
+			<div class="input-group-text" for="datasetList">dataset</div>
+			<select class="form-select" id="datasetList">
+				<option>Choose...</option>
+				<option z2:each="dataset: ${project.datasets}" z2:attr="data-dataset=${dataset.name}" z2:text="${dataset.name}"></option>
+			</select>
+		</div>
+
+		<div class="input-group input-group-sm mt-3">
+			<div class="input-group-text" for="controlList">control</div>
+			<select class="form-select" id="controlList">
+				<option>Choose...</option>
+				<option z2:each="control: ${project.datasets}" z2:attr="data-control=${control.name}" z2:text="${control.name}"></option>
+			</select>
+		</div>
+
+	</div>
+
+	<footer z2:replace="~{footer::content}"></footer>
+</body>
+
+</html>

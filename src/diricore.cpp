@@ -179,6 +179,17 @@ void diricore_project::run_process(const std::string &script, std::vector<char c
 
 	argv.insert(argv.begin(), script_file.c_str());
 	argv.insert(argv.begin(), "/bin/bash");
+
+	// Log script
+	log << std::string(80, '-') << '\n'
+		<< floor<seconds>(std::chrono::system_clock::now()) << '\n'
+		<< "Starting script:\n";
+
+	for (bool first = true; auto arg : argv)
+		log << (std::exchange(first, false) ? "" : " ") << arg;
+	log << "\n";
+
+	// Finish argv
 	argv.push_back(nullptr);
 
 	// --------------------------------------------------------------------
@@ -199,15 +210,6 @@ void diricore_project::run_process(const std::string &script, std::vector<char c
 	pthread_sigmask(SIG_BLOCK, &wait_mask, 0);
 
 	// sigwait(&wait_mask, &sig);
-
-	// Log script
-	log << std::string(80, '-') << '\n'
-		<< floor<seconds>(std::chrono::system_clock::now()) << '\n'
-		<< "Starting script:\n";
-
-	for (bool first = true; auto arg : argv)
-		log << (std::exchange(first, false) ? "" : " ") << arg;
-	log << "\n";
 
 	// ready to roll
 	int ofd[2], err;

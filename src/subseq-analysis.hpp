@@ -33,3 +33,4 @@
 void run_subsequence_analysis(const std::filesystem::path &project,
 	 const std::filesystem::path &transcripts, std::optional<int> frame_filter,
 	 float min_aqual, std::ostream &log);
+
