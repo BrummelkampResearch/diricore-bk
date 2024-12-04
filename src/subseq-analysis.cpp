@@ -24,10 +24,10 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-/* code */
-
 #include "config.hpp"
 #include "revision.hpp"
+
+#include "subseq-analysis.hpp"
 
 #include <mcfp.hpp>
 
@@ -40,13 +40,15 @@
 #include <set>
 #include <utility>
 
+namespace fs = std::filesystem;
+
 // --------------------------------------------------------------------
 
 const int kLookAtCodons[] = { 3, 4, 5, 6 };
 const int kMaxLookAtCodons = 6;
 const int kRpfOverhangSize = 18;
 
-int VERBOSE = 0;
+// int VERBOSE = 0;
 
 const char *kCodons[] = {
 	"AAA", "AAC", "AAG", "AAT", "ACA", "ACC", "ACG", "ACT", "AGA", "AGC", "AGG", "AGT", "ATA", "ATC", "ATG", "ATT",
@@ -283,7 +285,7 @@ std::string_view get_gtf_attribute(std::string_view s, std::string_view name)
 }
 
 // assuming Ensembl file as ordered by gene -> transcript -> exon
-std::vector<Chrom> load_transcripts(const std::filesystem::path &file)
+std::vector<Chrom> load_transcripts(const fs::path &file)
 {
 	std::ifstream in(file);
 	if (not in.is_open())
@@ -416,8 +418,8 @@ std::string getAlignedSequence(const BamTools::BamAlignment &ba)
 // --------------------------------------------------------------------
 
 CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> &transcripts,
-	const std::vector<std::string> &genes,
-	std::optional<int> framefilter, float min_aqual)
+	const std::vector<std::string> &genes, std::optional<int> framefilter, float min_aqual,
+	std::ostream &log)
 {
 	BamTools::BamAlignment al;
 	std::vector<std::string> reference_sequences;
@@ -443,8 +445,8 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 	int n = 0;
 	while (r.GetNextAlignmentCore(al))
 	{
-		if (VERBOSE > 0 and (n++ % 1000000) == 0 and n != 1)
-			std::clog << "processed " << (n - 1) << " alignments\n";
+		if ((n++ % 1000000) == 0 and n != 1)
+			log << "processed " << (n - 1) << " alignments\n";
 
 		if (al.MapQuality < min_aqual)
 			continue;
@@ -561,14 +563,14 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 
 	if (not unmapped_references.empty())
 	{
-		std::clog << "Warning, unmapped reference sequences: ";
+		log << "Warning, unmapped reference sequences: ";
 		for (bool first = true; auto &s : unmapped_references)
 		{
 			if (not std::exchange(first, false))
-				std::clog << ", ";
-			std::clog << s;
+				log << ", ";
+			log << s;
 		}
-		std::clog << "\n";
+		log << "\n";
 	}
 
 	return result;
@@ -576,6 +578,7 @@ CountMatrix count_subsequences(BamTools::BamReader &r, const std::vector<Chrom> 
 
 // --------------------------------------------------------------------
 
+#if 0
 int main(int argc, char *const argv[])
 {
 	auto &config = mcfp::config::instance();
@@ -622,7 +625,7 @@ int main(int argc, char *const argv[])
 	try
 	{
 		std::error_code ec;
-		config.parse_config_file("config", "subseq-analysis.conf", { std::filesystem::current_path().string(), CONFIG_PATH }, ec);
+		config.parse_config_file("config", "subseq-analysis.conf", { fs::current_path().string(), CONFIG_PATH }, ec);
 		if (ec and ec != mcfp::config_error::config_file_not_found)
 			throw std::system_error(ec, "Error parsing config file");
 
@@ -640,7 +643,7 @@ int main(int argc, char *const argv[])
 		float min_aqual = config.get<float>("min-qual");
 
 		if (VERBOSE > 0)
-			std::clog << "Loading transcripts\n";
+			log << "Loading transcripts\n";
 
 		auto transcripts = load_transcripts(config.get("transcripts"));
 
@@ -662,8 +665,8 @@ int main(int argc, char *const argv[])
 
 		auto framefile = config.operands().front();
 
-		if (std::filesystem::exists(framefile))
-			std::filesystem::remove(framefile);
+		if (fs::exists(framefile))
+			fs::remove(framefile);
 
 		H5::H5File file(framefile, H5F_ACC_RDWR | H5F_ACC_CREAT);
 
@@ -680,13 +683,13 @@ int main(int argc, char *const argv[])
 		pList->setChunk(3, chunk_dims);
 		pList->setDeflate(4);
 
-		for (int i = 0; std::filesystem::path bamfile : config.operands())
+		for (int i = 0; fs::path bamfile : config.operands())
 		{
 			if (i++ == 0) // skip first operand
 				continue;
 
 			if (VERBOSE)
-				std::clog << "Processing " << bamfile << "\n";
+				log << "Processing " << bamfile << "\n";
 
 			BamTools::BamReader br;
 			if (not br.Open(bamfile))
@@ -706,4 +709,79 @@ int main(int argc, char *const argv[])
 	}
 
 	return 0;
+}
+#endif
+
+// --------------------------------------------------------------------
+
+void run_subsequence_analysis(const fs::path &project,
+	const fs::path &transcripts_file, std::optional<int> frame_filter,
+	float min_aqual, std::ostream &log)
+{
+	try
+	{
+		log << "Loading transcripts\n";
+
+		auto transcripts = load_transcripts(transcripts_file);
+
+		// create a genes list
+		std::vector<std::string> genes;
+		for (auto &chr : transcripts)
+		{
+			for (auto &t : chr.transcripts)
+			{
+				if (genes.empty() or genes.back() != t.m_gene_id)
+				{
+					genes.push_back(t.m_gene_id);
+					std::push_heap(genes.begin(), genes.end());
+				}
+			}
+		}
+		std::sort_heap(genes.begin(), genes.end());
+		genes.erase(std::unique(genes.begin(), genes.end()), genes.end());
+
+		auto framefile = project / "frames.h5";
+
+		if (fs::exists(framefile))
+			fs::remove(framefile);
+
+		H5::H5File file(framefile, H5F_ACC_RDWR | H5F_ACC_CREAT);
+
+		hsize_t dims[3] = {
+			genes.size(), 4, kCodonCount
+		};
+
+		hsize_t chunk_dims[3] = {
+			39, 4, kCodonCount
+		};
+
+		H5::DataSpace space(3, dims);
+		auto pList = std::make_unique<H5::DSetCreatPropList>();
+		pList->setChunk(3, chunk_dims);
+		pList->setDeflate(4);
+
+		for (auto bi = fs::recursive_directory_iterator(project / "STAR"); bi != fs::recursive_directory_iterator(); ++bi)
+		{
+			if (bi->path().filename().string() != "accepted_hits.hqmapped.bam")
+				continue;
+			
+			auto bamfile = bi->path();
+
+			log << "Processing " << bamfile << "\n";
+
+			BamTools::BamReader br;
+			if (not br.Open(bamfile.string()))
+				throw std::runtime_error("Error opening bamfile " + bamfile.string());
+
+			auto data = count_subsequences(br, transcripts, genes, frame_filter, min_aqual, log);
+
+			H5::DataSet dataset = file.createDataSet("/" + bamfile.filename().replace_extension().string(),
+				H5::PredType::STD_I32LE, space, *pList);
+			dataset.write(data.data(), H5::PredType::NATIVE_INT);
+		}
+	}
+	catch (const std::exception &e)
+	{
+		log << "\nError in subsequence analysis: " << e.what() << '\n';
+	}
 }

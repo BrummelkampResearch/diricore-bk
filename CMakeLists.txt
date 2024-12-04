@@ -32,17 +32,18 @@ mrc_write_header(${CMAKE_SOURCE_DIR}/src/mrsrc.hpp)
 
 # 
 add_executable(diricore
-	${PROJECT_SOURCE_DIR}/src/diricore.cpp)
+	${PROJECT_SOURCE_DIR}/src/diricore.cpp
+	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
 
 target_include_directories(diricore PRIVATE ${bamtools_INCLUDE_DIR})
 target_link_libraries(diricore bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)
 
 mrc_target_resources(diricore ${CMAKE_SOURCE_DIR}/scripts)
 
-# 
+#
 
-add_executable(subseq_analysis
-	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
+add_executable(calculate-subsequence-shifts
+	${PROJECT_SOURCE_DIR}/src/calculate-subsequence-shifts.cpp)
 
-target_include_directories(subseq_analysis PRIVATE ${bamtools_INCLUDE_DIR})
-target_link_libraries(subseq_analysis bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)
+target_include_directories(calculate-subsequence-shifts PRIVATE ${bamtools_INCLUDE_DIR})
+target_link_libraries(calculate-subsequence-shifts bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)

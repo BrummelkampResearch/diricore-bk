@@ -87,8 +87,7 @@ align_file () {
 		--outSAMtype BAM SortedByCoordinate \
 		--quantMode GeneCounts
 
-	# samtools sort "${od}/Aligned.out.bam" -o "${od}/accepted_hits.bam"
-	ln -s "${od}/Aligned.sortedByCoord.out.bam" "${od}/accepted_hits.bam"
+	ln -fs "${od}/Aligned.sortedByCoord.out.bam" "${od}/accepted_hits.bam"
 
 	bamfile="${od}/accepted_hits.bam"
 	outfile="${od}/accepted_hits.hqmapped.bam"
@@ -98,7 +97,7 @@ align_file () {
 
 ###
 
-# Then STAR for each input file
+# Then run STAR for each input file
 
 for fn in ${INDIR}/*.fastq.gz; do
 	align_file "${fn}"

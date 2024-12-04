@@ -28,6 +28,8 @@
 #include "revision.hpp"
 
 #include "mrsrc.hpp"
+#include "tee.hpp"
+#include "subseq-analysis.hpp"
 
 #include <date/date.h>
 #include <mcfp.hpp>
@@ -78,6 +80,8 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	auto adapter = config.get("adapter");
 	auto reference = config.get("reference-" + species);
 	auto transcript = config.get("transcripts-" + species);
+	auto frame_filter = config.get<int>("frame-filter");
+	float min_aqual = config.get<float>("min-qual");
 
 	using namespace date;
 	using namespace std::chrono;
@@ -95,8 +99,9 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	if (not log.is_open())
 		throw std::runtime_error("Error opening log file");
 
-	log << "Start processing dirircore\n"
-		<< floor<seconds>(std::chrono::system_clock::now()) << '\n';
+	teestream teelog(log, std::clog);
+
+	teelog << "Start processing dirircore\n\n";
 
 	// --------------------------------------------------------------------
 	// Create links to fastq files
@@ -122,29 +127,34 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	run_process("run_preprocessing", { "--project", m_dir.filename().c_str(),
 										 "--diricore-dir", data_dir.c_str(),
 										 "--species", species.c_str(),
-										 "--adapter", adapter.c_str() }, log);
+										 "--adapter", adapter.c_str() }, teelog);
 
 	// --------------------------------------------------------------------
 	// Then the alignment
 
 	run_process("run_alignment_with_STAR", { "--project", m_dir.c_str(),
-											   "--reference", reference.c_str() }, log);
+											   "--reference", reference.c_str() }, teelog);
 
 	// --------------------------------------------------------------------
 	// subsequence analysis
 
-	log << std::string(80, '-') << '\n'
-		<< "Start subsequence analysis\n"
-		<< floor<seconds>(std::chrono::system_clock::now()) << '\n';
+	teelog << std::string(80, '-') << '\n'
+		<< floor<seconds>(std::chrono::system_clock::now()) << '\n'
+		<< "Run subsequence analysis with:\n"
+		<< "  frame-filter: " << frame_filter << "\n"
+		<< "  min-qualitty: " << min_aqual << "\n"
+		<< "  transcripts: " << transcript << "\n";
+	
+	run_subsequence_analysis(m_dir, transcript, frame_filter, min_aqual, teelog);
 
 	// --------------------------------------------------------------------
 	// Collect version info
 
-	run_process("collect_version_info", { (m_dir / "version_info.txt").c_str() }, log);
+	run_process("collect_version_info", { (m_dir / "version_info.txt").c_str() }, teelog);
 
 	// --------------------------------------------------------------------
 
-	log << "End processing dirircore\n"
+	teelog << "End processing dirircore\n"
 			  << floor<seconds>(std::chrono::system_clock::now()) << '\n'
 			  << std::string(80, '-') << '\n';
 }
@@ -194,20 +204,10 @@ void diricore_project::run_process(const std::string &script, std::vector<char c
 	log << std::string(80, '-') << '\n'
 		<< floor<seconds>(std::chrono::system_clock::now()) << '\n'
 		<< "Starting script:\n";
-	std::clog
-		<< std::string(80, '-') << '\n'
-		<< floor<seconds>(std::chrono::system_clock::now()) << '\n'
-		<< "Starting script:\n";
 
-	for (auto arg : argv)
-	{
-		std::clog << arg << " ";
-		if (arg == nullptr)
-		{
-			std::clog << "\n\n";
-			break;
-		}
-	}
+	for (bool first = true; auto arg : argv)
+		std::clog << (std::exchange(first, false) ? "" : " ") << arg;
+	std::clog << "\n";
 
 	// ready to roll
 	int ofd[2], err;
@@ -255,7 +255,6 @@ void diricore_project::run_process(const std::string &script, std::vector<char c
 		if (r <= 0) // keep it simple
 			break;
 
-		std::clog.write(buffer, r);
 		log.write(buffer, r);
 	}
 
