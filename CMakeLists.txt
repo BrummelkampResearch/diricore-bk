@@ -41,7 +41,7 @@ target_link_libraries(diricore bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmc
 
 mrc_target_resources(diricore ${CMAKE_SOURCE_DIR}/scripts)
 
-install(TARGETS diricored DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS diricore DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # yarn rules for javascripts
 
