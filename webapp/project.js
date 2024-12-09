@@ -10,6 +10,13 @@ const CODONS = [
 	"TAA", "TAC", "TAG", "TAT", "TCA", "TCC", "TCG", "TCT", "TGA", "TGC", "TGG", "TGT", "TTA", "TTC", "TTG", "TTT"
 ];
 
+const CODON_ORDER = [
+	'GCA', 'GCC', 'GCG', 'GCT', 'AGA', 'AGG', 'CGA', 'CGC', 'CGG', 'CGT', 'AAC', 'AAT', 'GAC', 'GAT', 'TGC', 'TGT',
+	'CAA', 'CAG', 'GAA', 'GAG', 'GGA', 'GGC', 'GGG', 'GGT', 'CAC', 'CAT', 'ATA', 'ATC', 'ATT', 'CTA', 'CTC', 'CTG',
+	'CTT', 'TTA', 'TTG', 'AAA', 'AAG', 'ATG', 'TTC', 'TTT', 'CCA', 'CCC', 'CCG', 'CCT', 'AGC', 'AGT', 'TCA', 'TCC',
+	'TCG', 'TCT', 'ACA', 'ACC', 'ACG', 'ACT', 'TGG', 'TAC', 'TAT', 'GTA', 'GTC', 'GTG', 'GTT'
+];
+
 const CODON_MAP = new Map();
 CODON_MAP.set('TTT',/* Phe */ 'F');
 CODON_MAP.set('TTC',/* Phe */ 'F');
@@ -75,6 +82,13 @@ CODON_MAP.set('GGT',/* Gly */ 'G');
 CODON_MAP.set('GGC',/* Gly */ 'G');
 CODON_MAP.set('GGA',/* Gly */ 'G');
 CODON_MAP.set('GGG',/* Gly */ 'G');
+
+const AMINO_ACIDS = [
+	'A', 'R', 'N', 'D', 'C',
+	'Q', 'E', 'G', 'H', 'I',
+	'L', 'K', 'M', 'F', 'P',
+	'S', 'T', 'W', 'Y', 'V'
+]
 
 
 class Plot {
@@ -190,18 +204,27 @@ class Plot {
 		const shifts = [];
 
 		for (let i = 0; i < 64; ++i)
-			shifts.push({
-				x: CODONS[i],
-				y: data.shifts[i]
-			});
+			if (CODON_ORDER.indexOf(CODONS[i]) >= 0)
+			{
+				shifts.push({
+					x: CODONS[i],
+					y: data.shifts[i]
+				});
+			}
 		//
 
 		const x = d3.scaleBand()
-			.domain(CODONS)
+			.domain(CODON_ORDER)
 			.range([0, this.width])
 			.padding(0.1);
 
 		const xAxis = d3.axisBottom(x).tickSizeOuter(0);
+
+		const aaColor = d3.scaleBand()
+			.domain(AMINO_ACIDS)
+			.range([0, 1]);
+		const barColor = (d) => d3.interpolateViridis(aaColor(CODON_MAP.get(d.x)))
+	
 
 		this.gX.call(xAxis).selectAll("text")
 			.style("text-anchor", "end")
@@ -227,7 +250,7 @@ class Plot {
 
 		bar.enter()
 			.append("rect")
-			.attr("fill", "steelblue")
+			.attr("fill", d => barColor(d))
 			.merge(bar)
 			.transition()
 			.duration(250)
