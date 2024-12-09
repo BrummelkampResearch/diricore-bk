@@ -41,6 +41,8 @@ target_link_libraries(diricore bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmc
 
 mrc_target_resources(diricore ${CMAKE_SOURCE_DIR}/scripts)
 
+install(TARGETS diricored DESTINATION ${CMAKE_INSTALL_BINDIR})
+
 # yarn rules for javascripts
 
 find_program(YARN yarn REQUIRED)
@@ -77,10 +79,12 @@ mrc_target_resources(diricored
 	${PROJECT_SOURCE_DIR}/docroot/
 	)
 
-#
+install(TARGETS diricored DESTINATION ${CMAKE_INSTALL_SBINDIR})
 
-add_executable(calculate-subsequence-shifts
-	${PROJECT_SOURCE_DIR}/src/calculate-subsequence-shifts.cpp)
+# #
 
-target_include_directories(calculate-subsequence-shifts PRIVATE ${bamtools_INCLUDE_DIR})
-target_link_libraries(calculate-subsequence-shifts bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)
+# add_executable(calculate-subsequence-shifts
+# 	${PROJECT_SOURCE_DIR}/src/calculate-subsequence-shifts.cpp)
+
+# target_include_directories(calculate-subsequence-shifts PRIVATE ${bamtools_INCLUDE_DIR})
+# target_link_libraries(calculate-subsequence-shifts bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)
