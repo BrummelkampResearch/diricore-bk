@@ -153,7 +153,6 @@ class Plot {
 		this.plotData = this.plot.append('g')
 			.attr("width", this.width)
 			.attr("height", this.height);
-
 	}
 
 	selectDataset(id) {
@@ -205,8 +204,7 @@ class Plot {
 		const shifts = [];
 
 		for (let i = 0; i < 64; ++i)
-			if (CODON_ORDER.indexOf(CODONS[i]) >= 0)
-			{
+			if (CODON_ORDER.indexOf(CODONS[i]) >= 0) {
 				shifts.push({
 					x: CODONS[i],
 					y: data.shifts[i]
@@ -225,7 +223,7 @@ class Plot {
 			.domain(AMINO_ACIDS)
 			.range([0, 1]);
 		const barColor = (d) => d3.interpolateViridis(aaColor(CODON_MAP.get(d.x)))
-	
+
 
 		this.gX.call(xAxis).selectAll("text")
 			.style("text-anchor", "end")
@@ -283,6 +281,21 @@ class Plot {
 			.remove();
 
 	}
+
+	getSVGSource() {
+		const svg = this.svg.node();
+		const serializer = new XMLSerializer();
+		let source = serializer.serializeToString(svg);
+
+		// add name spaces.
+		if (!source.match(/^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/))
+			source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+		if (!source.match(/^<svg[^>]+"http:\/\/www\.w3\.org\/1999\/xlink"/))
+			source = source.replace(/^<svg/, '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+
+		// add xml declaration
+		return '<?xml version="1.0" standalone="no"?>\r\n' + source;
+	}
 }
 
 let plot;
@@ -322,4 +335,23 @@ window.addEventListener("load", () => {
 	// projectList.addEventListener("change", () => {
 	// 	window.location = `project?id=${projectList.value}`;
 	// })
+
+	// download svg
+
+	const downloadBtn = document.getElementById("download-svg-btn");
+	downloadBtn.addEventListener("click", (e) => {
+		// get svg source.
+
+		const source = plot.getSVGSource();
+
+		//convert svg source to URI data scheme.
+		const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = "diricore-plot.svg";
+		document.body.appendChild(link);
+		link.click();
+		document.body.removeChild(link);
+	});
 })
