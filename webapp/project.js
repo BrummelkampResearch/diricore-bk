@@ -14,7 +14,7 @@ const CODON_ORDER = [
 	'GCA', 'GCC', 'GCG', 'GCT', 'AGA', 'AGG', 'CGA', 'CGC', 'CGG', 'CGT', 'AAC', 'AAT', 'GAC', 'GAT', 'TGC', 'TGT',
 	'CAA', 'CAG', 'GAA', 'GAG', 'GGA', 'GGC', 'GGG', 'GGT', 'CAC', 'CAT', 'ATA', 'ATC', 'ATT', 'CTA', 'CTC', 'CTG',
 	'CTT', 'TTA', 'TTG', 'AAA', 'AAG', 'ATG', 'TTC', 'TTT', 'CCA', 'CCC', 'CCG', 'CCT', 'AGC', 'AGT', 'TCA', 'TCC',
-	'TCG', 'TCT', 'ACA', 'ACC', 'ACG', 'ACT', 'TGG', 'TAC', 'TAT', 'GTA', 'GTC', 'GTG', 'GTT'
+	'TCG', 'TCT', 'ACA', 'ACC', 'ACG', 'ACT', 'TGG', 'TAC', 'TAT', 'GTA', 'GTC', 'GTG', 'GTT', 'TAA', 'TAG', 'TGA'
 ];
 
 const CODON_MAP = new Map();
@@ -87,7 +87,8 @@ const AMINO_ACIDS = [
 	'A', 'R', 'N', 'D', 'C',
 	'Q', 'E', 'G', 'H', 'I',
 	'L', 'K', 'M', 'F', 'P',
-	'S', 'T', 'W', 'Y', 'V'
+	'S', 'T', 'W', 'Y', 'V',
+	'*'
 ]
 
 

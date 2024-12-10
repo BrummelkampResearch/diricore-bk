@@ -24,9 +24,11 @@ fi
 
 printf "raw\tclean\tmapped\tmapped_hq\n" > ${of}
 
-for fq in "${project}/fastq/*.fastq.gz"; do
+for fq in ${project}/fastq/*.fastq.gz; do
 
 	fn=$(basename $fq)
+
+	echo ${fn}
 
 	# Count lines in fq first
 	fq_count=$(zcat $fq | wc -l)
