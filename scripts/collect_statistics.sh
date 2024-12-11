@@ -22,11 +22,20 @@ if [ ! -d "${project}" ]; then
 	exit 1
 fi
 
-printf "raw\tclean\tmapped\tmapped_hq\n" > ${of}
+printf "raw\tclean\tmapped\n" > ${of}
+
+get_number() {
+	expr="$1"
+	file="$2"
+	line=$(grep "${expr}" "${file}")
+	number=$(expr "${line}" : "[^0-9]*\([0-9]\+\)$")
+	echo $number
+}
 
 for fq in ${project}/fastq/*.fastq.gz; do
 
-	fn=$(basename $fq)
+	bn=$(basename $fq)
+	fn=${bn%%.*}
 
 	echo ${fn}
 
@@ -34,8 +43,10 @@ for fq in ${project}/fastq/*.fastq.gz; do
 	fq_count=$(zcat $fq | wc -l)
 	fq_count=$((fq_count / 4))
 
-	fq_clean_count=$(zcat "${project}/clean/${fn}" | wc -l)
-	fq_clean_count=$((fq_clean_count / 4))
+	f_log="${project}/STAR/${fn}/Log.final.out"
 
-	printf "${fq_count}\t${fq_clean_count}\t0\t0\n" >> ${of}
+	fq_clean_count=$(get_number 'Number of input reads' ${f_log})
+	fq_mapped_count=$(get_number 'Uniquely mapped reads number' ${f_log})
+
+	printf "${fq_count}\t${fq_clean_count}\t${fq_mapped_count}\n" >> ${of}
 done

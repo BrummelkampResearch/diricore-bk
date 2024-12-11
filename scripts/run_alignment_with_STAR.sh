@@ -79,20 +79,16 @@ align_file () {
 
     echo "Starting alignment of file: $bn";
 
-	STAR --genomeDir "${reference}" \
+	outfile="${od}/accepted_hits.hqmapped.bam"
+
+	samtools view -h -q10 -F260 <(
+		STAR --genomeDir "${reference}" \
 		--runThreadN 12 \
 		--readFilesIn "${fn}" \
 		--readFilesCommand zcat \
 		--outFileNamePrefix "${od}/" \
 		--outSAMtype BAM SortedByCoordinate \
-		--quantMode GeneCounts
-
-	ln -fs "${od}/Aligned.sortedByCoord.out.bam" "${od}/accepted_hits.bam"
-
-	bamfile="${od}/accepted_hits.bam"
-	outfile="${od}/accepted_hits.hqmapped.bam"
-
-	samtools view -h -q10 -F260 "${bamfile}" -b -o "${outfile}"
+		--outStd BAM SortedByCoordinate) -b -o "${outfile}"
 }
 
 ###

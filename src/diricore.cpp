@@ -153,6 +153,11 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	run_process("collect_version_info", { (m_dir / "version_info.txt").c_str() }, teelog);
 
 	// --------------------------------------------------------------------
+	// Collect statistics
+
+	run_process("collect_statistics", { m_dir.c_str(), (m_dir / "statistics.tsv").c_str() }, teelog);
+
+	// --------------------------------------------------------------------
 
 	teelog << "End processing dirircore\n"
 			  << floor<seconds>(std::chrono::system_clock::now()) << '\n'
