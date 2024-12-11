@@ -25,42 +25,42 @@ options=$(getopt -l "help,project:,reference:" -o "hp:r:" -a -- "$@")
 eval set -- "$options"
 
 while true; do
-    case "$1" in
-        
-        -h|--help)
-            usage
-            exit 0
-        ;;
-        
+	case "$1" in
+		
+		-h|--help)
+			usage
+			exit 0
+		;;
+		
 		-p|--project)
 			shift
 			export project="$1"
 		;;
-        
+		
 		-r|--reference)
 			shift
 			export reference="$1"
 		;;
-        
+		
 		--)
 			shift
 			break
 			;;
-    esac
+	esac
 	shift
 done
 
 if [ ! -d ${reference} ]; then
-    echo "Directory ${reference} does not exist"
-    exit 1;
+	echo "Directory ${reference} does not exist"
+	exit 1;
 fi
 
 if [ -z "${project}" ]; then
-    echo "project directory not specified"
-    exit 1;
+	echo "project directory not specified"
+	exit 1;
 elif [ ! -d ${project} ]; then
-    echo "project directory '${project}' does not exist"
-    exit 1;
+	echo "project directory '${project}' does not exist"
+	exit 1;
 fi
 
 INDIR="${project}/clean/"
@@ -73,11 +73,11 @@ align_file () {
 	bn=$(basename $fn)
 	b=${bn%%.*}
 	
-    od="${OUTDIR}/${b}"
+	od="${OUTDIR}/${b}"
 
-    mkdir -p "${od}"
+	mkdir -p "${od}"
 
-    echo "Starting alignment of file: $bn";
+	echo "Starting alignment of file: $bn";
 
 	outfile="${od}/accepted_hits.hqmapped.bam"
 
@@ -88,7 +88,7 @@ align_file () {
 		--readFilesCommand zcat \
 		--outFileNamePrefix "${od}/" \
 		--outSAMtype BAM SortedByCoordinate \
-		--outStd BAM SortedByCoordinate) -b -o "${outfile}"
+		--outStd BAM_SortedByCoordinate) -b -o "${outfile}"
 }
 
 ###
