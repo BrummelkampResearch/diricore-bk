@@ -101,6 +101,10 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	using namespace date;
 	using namespace std::chrono;
 
+	std::ostringstream os;
+	os << floor<seconds>(std::chrono::system_clock::now());
+	m_manifest["created"] = os.str();
+
 	std::error_code ec;
 
 	fs::create_directories(m_dir, ec);
