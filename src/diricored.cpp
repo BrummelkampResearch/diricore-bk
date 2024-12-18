@@ -76,6 +76,7 @@ class diricore_web_controller : public zeep::http::html_controller
 
 		map_get("project", &diricore_web_controller::get_project, "id");
 		map_get("subsequencedata", &diricore_web_controller::subsequencedata, "project", "dataset", "control", "min-reads", "lookahead");
+		map_get("statistics", &diricore_web_controller::get_statistics, "id");
 
 		mount("{css,scripts,fonts,images,favicon}/", &diricore_web_controller::handle_file);
 	}
@@ -107,6 +108,9 @@ class diricore_web_controller : public zeep::http::html_controller
 	zeep::http::reply get_project(const zeep::http::scope &scope, const std::string &project_id);
 	zeep::http::reply subsequencedata(const zeep::http::scope &scope, const std::string &project_id,
 		const std::string &dataset_id, const std::string &control_id, int min_reads, int lookahead);
+
+	zeep::http::reply get_statistics(const zeep::http::scope &scope, std::optional<std::string> project_id);
+	// zeep::http::reply stats_data(const zeep::http::scope &scope, const std::string &project_id);
 
   private:
 	fs::path m_diricore_dir;
@@ -140,6 +144,28 @@ zeep::http::reply diricore_web_controller::get_project(const zeep::http::scope &
 	sub.put("project", j_project);
 
 	return get_template_processor().create_reply_from_template("project", sub);
+}
+
+zeep::http::reply diricore_web_controller::get_statistics(const zeep::http::scope &scope, std::optional<std::string> id)
+{
+	zeep::http::scope sub(scope);
+
+	if (id)
+	{
+		auto m_file = m_diricore_dir / *id / "manifest.json";
+
+		std::ifstream in(m_file);
+		if (not in.is_open())
+			throw std::runtime_error("Could not open manifest file for project " + *id);
+		
+		zeep::json::element e;
+		zeep::json::parse_json(in, e);
+
+	 	sub.put("project_id", *id);
+	 	sub.put("project", e);
+	}
+
+	return get_template_processor().create_reply_from_template("statistics", sub);
 }
 
 zeep::http::reply diricore_web_controller::subsequencedata(const zeep::http::scope &scope, const std::string &project_id,

@@ -16,6 +16,7 @@ find_package(libmcfp REQUIRED)
 find_package(HDF5 REQUIRED COMPONENTS C CXX)
 find_package(zeep REQUIRED)
 find_package(Mrc REQUIRED)
+find_package(gxrio REQUIRED)
 
 set(CONFIG_PATH "${CMAKE_INSTALL_FULL_SYSCONFDIR}")
 
@@ -37,7 +38,7 @@ add_executable(diricore
 	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
 
 target_include_directories(diricore PRIVATE ${bamtools_INCLUDE_DIR})
-target_link_libraries(diricore bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)
+target_link_libraries(diricore bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep gxrio::gxrio)
 
 mrc_target_resources(diricore ${CMAKE_SOURCE_DIR}/scripts)
 
@@ -50,6 +51,7 @@ find_program(YARN yarn REQUIRED)
 set(webpack_input
 	${CMAKE_CURRENT_SOURCE_DIR}/webapp/index.js
 	${CMAKE_CURRENT_SOURCE_DIR}/webapp/project.js
+	${CMAKE_CURRENT_SOURCE_DIR}/webapp/statistics.js
 	${CMAKE_CURRENT_SOURCE_DIR}/webapp/style.scss
 	${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js
 )

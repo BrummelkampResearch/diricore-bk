@@ -1,0 +1,92 @@
+<!DOCTYPE html SYSTEM "about:legacy-compat">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:z2="http://www.hekkelman.com/libzeep/m2" lang="nl">
+
+<head z2:replace="~{head::head(~{::title},~{::head/script})}">
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+
+	<title>Diricore - Brummelkamp edition</title>
+
+	<script defer="defer" z2:src="@{/scripts/statistics.js}"></script>
+
+	<script z2:inline="javascript">
+		const project_id = /*[[${project_id}]]*/ null;
+	</script>
+
+	<link rel="stylesheet" z2:href="@{/scripts/index.css}" />
+</head>
+
+<body class="site">
+	<nav z2:replace="~{menu :: navbar('index')}"></nav>
+
+	<div class="container site-content">
+
+		<div class="input-group input-group-sm mt-3">
+			<div class="input-group-text" for="projectList">project</div>
+			<select class="form-select" id="projectList">
+				<option>Choose...</option>
+				<option z2:each="project: ${projects}" z2:attr="data-project=${project.name}"
+					z2:text="${project.name}" z2:selected="${project.name==#request.getParamter('project')}"></option>
+			</select>
+		</div>
+
+		<hr/>
+
+		<div z2:if="${project}">
+			
+			<table class="table table-sm caption-top mt-5 mb-5">
+				<caption>Project Info and parameters used</caption>
+				
+				<tbody>
+					<tr>
+						<th>Project</th>
+						<td z2:text="${project_id}"></td>
+					</tr>
+					<tr>
+						<th>Reference</th>
+						<td z2:text="${project.reference}"></td>
+					</tr>
+					<tr>
+						<th>Transcripts</th>
+						<td z2:text="${project.transcript}"></td>
+					</tr>
+					<tr>
+						<th>Species</th>
+						<td z2:text="${project.species}"></td>
+					</tr>
+					<tr>
+						<th>Adapter</th>
+						<td z2:text="${project.adapter}"></td>
+					</tr>
+				</tbody>
+			</table>
+
+			<table class="table table-sm caption-top">
+				<caption>Statistics per file</caption>
+
+				<thead>
+					<tr>
+						<th>File</th>
+						<th>Raw</th>
+						<th>Clean</th>
+						<th>Mapped</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr z2:each="f: ${project.statistics}">
+						<td z2:text="${f.file}"></td>
+						<td z2:text="${f.raw}"></td>
+						<td z2:text="${f.clean}"></td>
+						<td z2:text="${f.mapped}"></td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+	</div>
+
+	<footer z2:replace="~{footer::content}"></footer>
+</body>
+
+</html>

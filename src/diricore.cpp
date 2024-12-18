@@ -28,16 +28,19 @@
 #include "revision.hpp"
 
 #include "mrsrc.hpp"
-#include "tee.hpp"
 #include "subseq-analysis.hpp"
+#include "tee.hpp"
 
 #include <date/date.h>
+#include <gxrio.hpp>
 #include <mcfp.hpp>
 #include <nlohmann/json.hpp>
 
 #include <chrono>
 #include <fstream>
 #include <iostream>
+#include <mutex>
+#include <regex>
 #include <thread>
 
 #include <wait.h>
@@ -57,6 +60,8 @@ class diricore_project
 	diricore_project(const std::filesystem::path &dir);
 
 	void create(const fs::path &input_dir, const std::vector<fs::path> &fastq_files);
+
+	json collect_stats() const;
 
   private:
 	void run_process(const std::string &script, std::vector<char const *> argv,
@@ -82,6 +87,16 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	auto transcript = config.get("transcripts-" + species);
 	auto frame_filter = config.get<int>("frame-filter");
 	float min_aqual = config.get<float>("min-qual");
+
+	m_manifest = {
+		{ "data_dir", data_dir },
+		{ "species", species },
+		{ "adapter", adapter },
+		{ "reference", reference },
+		{ "transcript", transcript },
+		{ "frame_filter", frame_filter },
+		{ "min_aqual", min_aqual }
+	};
 
 	using namespace date;
 	using namespace std::chrono;
@@ -109,7 +124,7 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	fs::create_directory(m_dir / "fastq", ec);
 	if (ec)
 		throw std::system_error(ec, "Could not create directory");
-	
+
 	for (auto &fq : fastq_files)
 	{
 		if (fs::exists(m_dir / "fastq" / fq.filename(), ec))
@@ -124,28 +139,24 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	// --------------------------------------------------------------------
 	// preprocessing first
 
-	run_process("run_preprocessing", { "--project", m_dir.filename().c_str(),
-										 "--diricore-dir", data_dir.c_str(),
-										 "--species", species.c_str(),
-										 "--adapter", adapter.c_str() }, teelog);
+	run_process("run_preprocessing", { "--project", m_dir.filename().c_str(), "--diricore-dir", data_dir.c_str(), "--species", species.c_str(), "--adapter", adapter.c_str() }, teelog);
 
 	// --------------------------------------------------------------------
 	// Then the alignment
 
-	run_process("run_alignment_with_STAR", { "--project", m_dir.c_str(),
-											   "--reference", reference.c_str() }, teelog);
+	// run_process("run_alignment_with_STAR", { "--project", m_dir.c_str(), "--reference", reference.c_str() }, teelog);
 
 	// --------------------------------------------------------------------
 	// subsequence analysis
 
 	teelog << std::string(80, '-') << '\n'
-		<< floor<seconds>(std::chrono::system_clock::now()) << '\n'
-		<< "Run subsequence analysis with:\n"
-		<< "  frame-filter: " << frame_filter << "\n"
-		<< "  min-qualitty: " << min_aqual << "\n"
-		<< "  transcripts: " << transcript << "\n";
-	
-	run_subsequence_analysis(m_dir, transcript, frame_filter, min_aqual, teelog);
+		   << floor<seconds>(std::chrono::system_clock::now()) << '\n'
+		   << "Run subsequence analysis with:\n"
+		   << "  frame-filter: " << frame_filter << "\n"
+		   << "  min-qualitty: " << min_aqual << "\n"
+		   << "  transcripts: " << transcript << "\n";
+
+	// run_subsequence_analysis(m_dir, transcript, frame_filter, min_aqual, teelog);
 
 	// --------------------------------------------------------------------
 	// Collect version info
@@ -155,13 +166,112 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	// --------------------------------------------------------------------
 	// Collect statistics
 
-	run_process("collect_statistics", { m_dir.c_str(), (m_dir / "statistics.tsv").c_str() }, teelog);
+	m_manifest["statistics"] = collect_stats();
+
+	// --------------------------------------------------------------------
+	// Write manifest
+
+	std::ofstream manifest_file(m_dir / "manifest.json");
+	manifest_file << m_manifest;
+	manifest_file.close();
 
 	// --------------------------------------------------------------------
 
 	teelog << "End processing dirircore\n"
-			  << floor<seconds>(std::chrono::system_clock::now()) << '\n'
-			  << std::string(80, '-') << '\n';
+		   << floor<seconds>(std::chrono::system_clock::now()) << '\n'
+		   << std::string(80, '-') << '\n';
+}
+
+json diricore_project::collect_stats() const
+{
+	std::vector<std::thread> tg;
+	json result;
+
+	std::mutex m;
+	std::exception_ptr eptr;
+
+	for (fs::directory_iterator i(m_dir / "fastq"); i != fs::directory_iterator(); ++i)
+	{
+		if (not i->path().string().ends_with(".fastq.gz"))
+			continue;
+
+		tg.emplace_back([f = i->path(), &result, &eptr, &m, this]()
+			{
+				try
+				{
+					// file base name
+					auto f_id = f.filename().string();
+					f_id.erase(f_id.end() - 9, f_id.end());
+					
+					auto log_file = m_dir / "STAR" / f_id / "Log.final.out";
+					if (not fs::exists(log_file))
+						throw std::runtime_error("STAR log file not found (" + log_file.string() + ")");
+					
+					gxrio::ifstream in(f);
+					if (not in.is_open())
+						throw std::runtime_error("Could not open fastq file " + f.string());
+					
+					uint64_t line_count = 0;
+					std::string line;
+
+					while (getline(in, line))
+					{
+						++line_count;
+					}
+
+					if (line_count % 4 != 0)
+						throw std::runtime_error("Number of lines in a FastQ file should be a multiple of four");
+
+					// collect from log file
+
+					std::ifstream in_log(log_file);
+					if (not in_log)
+						throw std::runtime_error("Could not open STAR log file " + log_file.string());
+					
+					uint64_t clean = 0, mapped = 0;
+
+					while (getline(in_log,line))
+					{
+						std::smatch m;
+
+						std::regex rx1(R"(Number of input reads\s*\|\s*(\d+))");
+						if (std::regex_search(line, m, rx1))
+						{
+							clean = std::stoull(m[1]);
+							continue;
+						}
+
+						std::regex rx2(R"(Uniquely mapped reads number\s*\|\s*(\d+))");
+						if (std::regex_search(line, m, rx2))
+						{
+							mapped = std::stoull(m[1]);
+							continue;
+						}
+					}
+
+					std::unique_lock lock(m);
+					result.push_back({
+							{ "file", f_id },
+							{ "raw", line_count / 4 },
+							{ "clean", clean },
+							{ "mapped", mapped }
+						}
+					);
+				}
+				catch (const std::exception &ex)
+				{
+					std::unique_lock lock(m);
+					eptr = std::current_exception();
+				} });
+	}
+
+	for (auto &ti : tg)
+		ti.join();
+
+	if (eptr)
+		std::rethrow_exception(eptr);
+
+	return result;
 }
 
 void diricore_project::run_process(const std::string &script, std::vector<char const *> argv,
@@ -177,7 +287,12 @@ void diricore_project::run_process(const std::string &script, std::vector<char c
 	if (not preprocess_script)
 		throw std::runtime_error("Missing resources");
 
-	std::string script_file = (m_dir / (script + ".sh")).string();
+	std::error_code ec;
+	fs::create_directories(m_dir / "scripts", ec);
+	if (ec)
+		throw std::system_error(ec, "Error creating scripts directory");
+
+	std::string script_file = (m_dir / "scripts" / (script + ".sh")).string();
 	std::ofstream os(script_file);
 	os << preprocess_script.rdbuf();
 	os.close();
@@ -364,7 +479,7 @@ int main(int argc, char *const argv[])
 
 		if (fastq_files.empty())
 			throw std::runtime_error("No fastq files found in " + config.operands().back());
-		
+
 		// --------------------------------------------------------------------
 
 		diricore_project project(diricore_dir / config.operands().front());
