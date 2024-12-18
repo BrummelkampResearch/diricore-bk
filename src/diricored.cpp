@@ -195,6 +195,8 @@ int main(int argc, char *const argv[])
 		mcfp::make_option("verbose,v", "Verbose output"),
 		mcfp::make_option("version", "Show version information"),
 
+		mcfp::make_option("config", "Specify a config file"),
+
 		mcfp::make_option<std::string>("data-dir", "Diricore data directory"),
 
 		mcfp::make_option<std::string>("address", "0.0.0.0", "External address"),

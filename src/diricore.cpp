@@ -407,6 +407,8 @@ int main(int argc, char *const argv[])
 		mcfp::make_option("help,h", "Display help message"),
 		mcfp::make_option("version", "Print version"),
 
+		mcfp::make_option("config", "Specify a config file"),
+
 		mcfp::make_option<std::string>("data-dir", "Directory containing diricore projects"),
 
 		mcfp::make_option<std::string>("species", "Species to use (human or mouse)"),
