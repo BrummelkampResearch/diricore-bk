@@ -1,5 +1,5 @@
 [Unit]
-Description=This unit will start the diricore web service
+Description=The diricore web service
 After=network.target
 Wants=network-online.target
 

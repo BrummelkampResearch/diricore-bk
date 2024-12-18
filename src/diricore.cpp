@@ -144,7 +144,7 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	// --------------------------------------------------------------------
 	// Then the alignment
 
-	// run_process("run_alignment_with_STAR", { "--project", m_dir.c_str(), "--reference", reference.c_str() }, teelog);
+	run_process("run_alignment_with_STAR", { "--project", m_dir.c_str(), "--reference", reference.c_str() }, teelog);
 
 	// --------------------------------------------------------------------
 	// subsequence analysis
@@ -156,7 +156,7 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 		   << "  min-qualitty: " << min_aqual << "\n"
 		   << "  transcripts: " << transcript << "\n";
 
-	// run_subsequence_analysis(m_dir, transcript, frame_filter, min_aqual, teelog);
+	run_subsequence_analysis(m_dir, transcript, frame_filter, min_aqual, teelog);
 
 	// --------------------------------------------------------------------
 	// Collect version info
