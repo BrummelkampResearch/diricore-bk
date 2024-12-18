@@ -37,7 +37,9 @@
 #include <zeep/unicode-support.hpp>
 
 #include <numeric>
+#include <mutex>
 #include <set>
+#include <thread>
 #include <utility>
 
 namespace fs = std::filesystem;
@@ -777,6 +779,9 @@ void run_subsequence_analysis(const fs::path &project,
 		pList->setChunk(3, chunk_dims);
 		pList->setDeflate(4);
 
+		std::mutex m;
+		std::vector<std::thread> tg;
+
 		for (auto bi = fs::recursive_directory_iterator(project / "STAR"); bi != fs::recursive_directory_iterator(); ++bi)
 		{
 			if (bi->path().filename().string() != "accepted_hits.hqmapped.bam")
@@ -786,18 +791,25 @@ void run_subsequence_analysis(const fs::path &project,
 			
 			log << "Processing " << bamfile << "\n";
 
-			BamTools::BamReader br;
-			if (not br.Open(bamfile.string()))
-				throw std::runtime_error("Error opening bamfile " + bamfile.string());
+			tg.emplace_back([&](){
+				BamTools::BamReader br;
+				if (not br.Open(bamfile.string()))
+					throw std::runtime_error("Error opening bamfile " + bamfile.string());
 
-			auto data = count_subsequences(br, transcripts, genes, frame_filter, min_aqual, log);
+				auto data = count_subsequences(br, transcripts, genes, frame_filter, min_aqual, log);
 
-			auto datasetname = bamfile.parent_path().filename().string();
+				auto datasetname = bamfile.parent_path().filename().string();
 
-			H5::DataSet dataset = file.createDataSet("/" + datasetname,
-				H5::PredType::STD_I32LE, space, *pList);
-			dataset.write(data.data(), H5::PredType::NATIVE_INT);
-			dataset.close();
+				std::unique_lock lock(m);
+
+				H5::DataSet dataset = file.createDataSet("/" + datasetname,
+					H5::PredType::STD_I32LE, space, *pList);
+				dataset.write(data.data(), H5::PredType::NATIVE_INT);
+				dataset.close();
+			});
+
+			for (auto &ti : tg)
+				ti.join();
 		}
 	}
 	catch (const H5::Exception &ex)
