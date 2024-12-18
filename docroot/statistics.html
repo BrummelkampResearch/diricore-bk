@@ -27,7 +27,7 @@
 			<select class="form-select" id="projectList">
 				<option>Choose...</option>
 				<option z2:each="project: ${projects}" z2:attr="data-project=${project.name}"
-					z2:text="${project.name}" z2:selected="${project.name==#request.getParamter('project')}"></option>
+					z2:text="${project.name}" z2:selected="${project.name==#request.getParameter('id')}"></option>
 			</select>
 		</div>
 
