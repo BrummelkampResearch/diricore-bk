@@ -35,6 +35,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 
+#include "config.hpp"
 #include "mrsrc.hpp"
 #include "revision.hpp"
 #include "subseq-analysis.hpp"
@@ -234,7 +235,7 @@ Command should be either:
 		return config.has("help") ? 0 : 1;
 	}
 
-	config.parse_config_file("config", "diricore.conf", { ".", "/etc" }, ec);
+	config.parse_config_file("config", "diricore.conf", { std::filesystem::current_path().string(), CONFIG_PATH }, ec);
 	if (ec)
 	{
 		std::cerr << "Error parsing config file: " << ec.message() << std::endl;

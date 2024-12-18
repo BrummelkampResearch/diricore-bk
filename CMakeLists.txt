@@ -14,14 +14,16 @@ include(GNUInstallDirs)
 find_package(bamtools)
 find_package(libmcfp REQUIRED)
 find_package(HDF5 REQUIRED COMPONENTS C CXX)
-find_package(zeep REQUIRED)
+find_package(zeep 6.0.16 REQUIRED)
 find_package(Mrc REQUIRED)
 find_package(gxrio REQUIRED)
 
 set(CONFIG_PATH "${CMAKE_INSTALL_FULL_SYSCONFDIR}")
+set(DIRICORED_EXE "${CMAKE_INSTALL_FULL_SBINDIR}/diricored")
+set(DIRICORED_PID "/var/run/diricore")
 
 configure_file(${PROJECT_SOURCE_DIR}/src/config.hpp.in
-	${PROJECT_SOURCE_DIR}/src/config.hpp)
+	${PROJECT_SOURCE_DIR}/src/config.hpp @ONLY)
 
 # Create a revision file, containing the current git version info, if any
 include(VersionString)
@@ -83,10 +85,6 @@ mrc_target_resources(diricored
 
 install(TARGETS diricored DESTINATION ${CMAKE_INSTALL_SBINDIR})
 
-# #
+configure_file(diricore.service.in ${CMAKE_CURRENT_BINARY_DIR}/diricore.service @ONLY)
 
-# add_executable(calculate-subsequence-shifts
-# 	${PROJECT_SOURCE_DIR}/src/calculate-subsequence-shifts.cpp)
-
-# target_include_directories(calculate-subsequence-shifts PRIVATE ${bamtools_INCLUDE_DIR})
-# target_link_libraries(calculate-subsequence-shifts bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/diricore.service" DESTINATION "/etc/systemd/system")

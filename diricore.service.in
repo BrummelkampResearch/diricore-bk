@@ -1,0 +1,15 @@
+[Unit]
+Description=This unit will start the diricore web service
+After=network.target
+Wants=network-online.target
+
+[Service]
+Restart=on-failure
+Type=forking
+PIDFile=@DIRICORED_PID@
+ExecStart=@DIRICORED_EXE@ start
+ExecReload=@DIRICORED_EXE@ reload
+ExecStop=@DIRICORED_EXE@ stop
+
+[Install]
+WantedBy=multi-user.target
