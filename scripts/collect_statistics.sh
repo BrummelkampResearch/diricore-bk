@@ -22,7 +22,7 @@ if [ ! -d "${project}" ]; then
 	exit 1
 fi
 
-printf "raw\tclean\tmapped\n" > ${of}
+printf "file\traw\tclean\tmapped\n" > ${of}
 
 get_number() {
 	expr="$1"
@@ -48,5 +48,5 @@ for fq in ${project}/fastq/*.fastq.gz; do
 	fq_clean_count=$(get_number 'Number of input reads' ${f_log})
 	fq_mapped_count=$(get_number 'Uniquely mapped reads number' ${f_log})
 
-	printf "${fq_count}\t${fq_clean_count}\t${fq_mapped_count}\n" >> ${of}
+	printf "${fn}\t${fq_count}\t${fq_clean_count}\t${fq_mapped_count}\n" >> ${of}
 done
