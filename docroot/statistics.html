@@ -68,17 +68,17 @@
 				<thead>
 					<tr>
 						<th>File</th>
-						<th>Raw</th>
-						<th>Clean</th>
-						<th>Mapped</th>
+						<th style="text-align: right;">Raw</th>
+						<th style="text-align: right;">Clean</th>
+						<th style="text-align: right;">Mapped</th>
 					</tr>
 				</thead>
 				<tbody>
 					<tr z2:each="f: ${project.statistics}">
 						<td z2:text="${f.file}"></td>
-						<td z2:text="${f.raw}"></td>
-						<td z2:text="${f.clean}"></td>
-						<td z2:text="${f.mapped}"></td>
+						<td style="text-align: right;" z2:text="${#numbers.formatDecimal(f.raw, 1, 0)}"></td>
+						<td style="text-align: right;" z2:text="${#numbers.formatDecimal(f.clean, 1, 0)}"></td>
+						<td style="text-align: right;" z2:text="${#numbers.formatDecimal(f.mapped, 1, 0)}"></td>
 					</tr>
 				</tbody>
 			</table>
