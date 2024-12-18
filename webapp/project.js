@@ -3,94 +3,72 @@ import './style.scss';
 
 import * as d3 from "d3";
 
-const CODONS = [
-	"AAA", "AAC", "AAG", "AAT", "ACA", "ACC", "ACG", "ACT", "AGA", "AGC", "AGG", "AGT", "ATA", "ATC", "ATG", "ATT",
-	"CAA", "CAC", "CAG", "CAT", "CCA", "CCC", "CCG", "CCT", "CGA", "CGC", "CGG", "CGT", "CTA", "CTC", "CTG", "CTT",
-	"GAA", "GAC", "GAG", "GAT", "GCA", "GCC", "GCG", "GCT", "GGA", "GGC", "GGG", "GGT", "GTA", "GTC", "GTG", "GTT",
-	"TAA", "TAC", "TAG", "TAT", "TCA", "TCC", "TCG", "TCT", "TGA", "TGC", "TGG", "TGT", "TTA", "TTC", "TTG", "TTT"
-];
-
-const CODON_ORDER = [
-	'GCA', 'GCC', 'GCG', 'GCT', 'AGA', 'AGG', 'CGA', 'CGC', 'CGG', 'CGT', 'AAC', 'AAT', 'GAC', 'GAT', 'TGC', 'TGT',
-	'CAA', 'CAG', 'GAA', 'GAG', 'GGA', 'GGC', 'GGG', 'GGT', 'CAC', 'CAT', 'ATA', 'ATC', 'ATT', 'CTA', 'CTC', 'CTG',
-	'CTT', 'TTA', 'TTG', 'AAA', 'AAG', 'ATG', 'TTC', 'TTT', 'CCA', 'CCC', 'CCG', 'CCT', 'AGC', 'AGT', 'TCA', 'TCC',
-	'TCG', 'TCT', 'ACA', 'ACC', 'ACG', 'ACT', 'TGG', 'TAC', 'TAT', 'GTA', 'GTC', 'GTG', 'GTT', 'TAA', 'TAG', 'TGA'
-];
-
-const CODON_MAP = new Map();
-CODON_MAP.set('TTT',/* Phe */ 'F');
-CODON_MAP.set('TTC',/* Phe */ 'F');
-CODON_MAP.set('TTA',/* Leu */ 'L');
-CODON_MAP.set('TTG',/* Leu */ 'L');
-CODON_MAP.set('CTT',/* Leu */ 'L');
-CODON_MAP.set('CTC',/* Leu */ 'L');
-CODON_MAP.set('CTA',/* Leu */ 'L');
-CODON_MAP.set('CTG',/* Leu */ 'L');
-CODON_MAP.set('ATT',/* Ile */ 'I');
-CODON_MAP.set('ATC',/* Ile */ 'I');
-CODON_MAP.set('ATA',/* Ile */ 'I');
-CODON_MAP.set('ATG',/* Met */ 'M');
-CODON_MAP.set('GTT',/* Val */ 'V');
-CODON_MAP.set('GTC',/* Val */ 'V');
-CODON_MAP.set('GTA',/* Val */ 'V');
-CODON_MAP.set('GTG',/* Val */ 'V');
-CODON_MAP.set('TCT',/* Ser */ 'S');
-CODON_MAP.set('TCC',/* Ser */ 'S');
-CODON_MAP.set('TCA',/* Ser */ 'S');
-CODON_MAP.set('TCG',/* Ser */ 'S');
-CODON_MAP.set('CCT',/* Pro */ 'P');
-CODON_MAP.set('CCC',/* Pro */ 'P');
-CODON_MAP.set('CCA',/* Pro */ 'P');
-CODON_MAP.set('CCG',/* Pro */ 'P');
-CODON_MAP.set('ACT',/* Thr */ 'T');
-CODON_MAP.set('ACC',/* Thr */ 'T');
-CODON_MAP.set('ACA',/* Thr */ 'T');
-CODON_MAP.set('ACG',/* Thr */ 'T');
-CODON_MAP.set('GCT',/* Ala */ 'A');
-CODON_MAP.set('GCC',/* Ala */ 'A');
-CODON_MAP.set('GCA',/* Ala */ 'A');
-CODON_MAP.set('GCG',/* Ala */ 'A');
-CODON_MAP.set('TAT',/* Tyr */ 'Y');
-CODON_MAP.set('TAC',/* Tyr */ 'Y');
-CODON_MAP.set('TAA',/* STOP */ '*');
-CODON_MAP.set('TAG',/* STOP */ '*');
-CODON_MAP.set('CAT',/* His */ 'H');
-CODON_MAP.set('CAC',/* His */ 'H');
-CODON_MAP.set('CAA',/* Gln */ 'Q');
-CODON_MAP.set('CAG',/* Gln */ 'Q');
-CODON_MAP.set('AAT',/* Asn */ 'N');
-CODON_MAP.set('AAC',/* Asn */ 'N');
-CODON_MAP.set('AAA',/* Lys */ 'K');
-CODON_MAP.set('AAG',/* Lys */ 'K');
-CODON_MAP.set('GAT',/* Asp */ 'D');
-CODON_MAP.set('GAC',/* Asp */ 'D');
-CODON_MAP.set('GAA',/* Glu */ 'E');
-CODON_MAP.set('GAG',/* Glu */ 'E');
-CODON_MAP.set('TGT',/* Cys */ 'C');
-CODON_MAP.set('TGC',/* Cys */ 'C');
-CODON_MAP.set('TGA',/* STOP */ '*');
-CODON_MAP.set('TGG',/* Trp */ 'W');
-CODON_MAP.set('CGT',/* Arg */ 'R');
-CODON_MAP.set('CGC',/* Arg */ 'R');
-CODON_MAP.set('CGA',/* Arg */ 'R');
-CODON_MAP.set('CGG',/* Arg */ 'R');
-CODON_MAP.set('AGT',/* Ser */ 'S');
-CODON_MAP.set('AGC',/* Ser */ 'S');
-CODON_MAP.set('AGA',/* Arg */ 'R');
-CODON_MAP.set('AGG',/* Arg */ 'R');
-CODON_MAP.set('GGT',/* Gly */ 'G');
-CODON_MAP.set('GGC',/* Gly */ 'G');
-CODON_MAP.set('GGA',/* Gly */ 'G');
-CODON_MAP.set('GGG',/* Gly */ 'G');
-
-const AMINO_ACIDS = [
-	'A', 'R', 'N', 'D', 'C',
-	'Q', 'E', 'G', 'H', 'I',
-	'L', 'K', 'M', 'F', 'P',
-	'S', 'T', 'W', 'Y', 'V',
-	'*'
-]
-
+const CODONS = {
+	AAA: { order: 35, aa: 'K' },
+	AAC: { order: 10, aa: 'N' },
+	AAG: { order: 36, aa: 'K' },
+	AAT: { order: 11, aa: 'N' },
+	ACA: { order: 50, aa: 'T' },
+	ACC: { order: 51, aa: 'T' },
+	ACG: { order: 52, aa: 'T' },
+	ACT: { order: 53, aa: 'T' },
+	AGA: { order: 4, aa: 'R' },
+	AGC: { order: 44, aa: 'S' },
+	AGG: { order: 5, aa: 'R' },
+	AGT: { order: 45, aa: 'S' },
+	ATA: { order: 26, aa: 'I' },
+	ATC: { order: 27, aa: 'I' },
+	ATG: { order: 37, aa: 'M' },
+	ATT: { order: 28, aa: 'I' },
+	CAA: { order: 16, aa: 'Q' },
+	CAC: { order: 24, aa: 'H' },
+	CAG: { order: 17, aa: 'Q' },
+	CAT: { order: 25, aa: 'H' },
+	CCA: { order: 40, aa: 'P' },
+	CCC: { order: 41, aa: 'P' },
+	CCG: { order: 42, aa: 'P' },
+	CCT: { order: 43, aa: 'P' },
+	CGA: { order: 6, aa: 'R' },
+	CGC: { order: 7, aa: 'R' },
+	CGG: { order: 8, aa: 'R' },
+	CGT: { order: 9, aa: 'R' },
+	CTA: { order: 29, aa: 'L' },
+	CTC: { order: 30, aa: 'L' },
+	CTG: { order: 31, aa: 'L' },
+	CTT: { order: 32, aa: 'L' },
+	GAA: { order: 18, aa: 'E' },
+	GAC: { order: 12, aa: 'D' },
+	GAG: { order: 19, aa: 'E' },
+	GAT: { order: 13, aa: 'D' },
+	GCA: { order: 0, aa: 'A' },
+	GCC: { order: 1, aa: 'A' },
+	GCG: { order: 2, aa: 'A' },
+	GCT: { order: 3, aa: 'A' },
+	GGA: { order: 20, aa: 'G' },
+	GGC: { order: 21, aa: 'G' },
+	GGG: { order: 22, aa: 'G' },
+	GGT: { order: 23, aa: 'G' },
+	GTA: { order: 57, aa: 'V' },
+	GTC: { order: 58, aa: 'V' },
+	GTG: { order: 59, aa: 'V' },
+	GTT: { order: 60, aa: 'V' },
+	TAA: { order: 61, aa: '*' },
+	TAC: { order: 55, aa: 'Y' },
+	TAG: { order: 62, aa: '*' },
+	TAT: { order: 56, aa: 'Y' },
+	TCA: { order: 46, aa: 'S' },
+	TCC: { order: 47, aa: 'S' },
+	TCG: { order: 48, aa: 'S' },
+	TCT: { order: 49, aa: 'S' },
+	TGA: { order: 63, aa: '*' },
+	TGC: { order: 14, aa: 'C' },
+	TGG: { order: 54, aa: 'W' },
+	TGT: { order: 15, aa: 'C' },
+	TTA: { order: 33, aa: 'L' },
+	TTC: { order: 38, aa: 'F' },
+	TTG: { order: 34, aa: 'L' },
+	TTT: { order: 39, aa: 'F' }
+}
 
 class Plot {
 	constructor(svg) {
@@ -203,14 +181,15 @@ class Plot {
 
 		const shifts = [];
 
-		for (let i = 0; i < 64; ++i)
-			if (CODON_ORDER.indexOf(CODONS[i]) >= 0) {
-				shifts.push({
-					x: CODONS[i],
-					y: data.shifts[i]
-				});
-			}
-		//
+		for (let i = 0; i < 64; ++i) {
+			shifts.push({
+				x: Object.keys(CODONS)[i],
+				y: data.shifts[i]
+			});
+		}
+
+		const CODON_ORDER = Object.keys(CODONS)
+			.sort((a, b) => CODONS[a].order - CODONS[b].order);
 
 		const x = d3.scaleBand()
 			.domain(CODON_ORDER)
@@ -219,11 +198,12 @@ class Plot {
 
 		const xAxis = d3.axisBottom(x).tickSizeOuter(0);
 
+		const AMINO_ACIDS = [... new Set(CODON_ORDER.map(c => CODONS[c].aa))];
+
 		const aaColor = d3.scaleBand()
 			.domain(AMINO_ACIDS)
 			.range([0, 1]);
-		const barColor = (d) => d3.interpolateViridis(aaColor(CODON_MAP.get(d.x)))
-
+		const barColor = (d) => d3.interpolateViridis(aaColor(CODONS[d.x].aa))
 
 		this.gX.call(xAxis).selectAll("text")
 			.style("text-anchor", "end")
@@ -231,7 +211,7 @@ class Plot {
 			.attr("dy", ".15em")
 			.attr("transform", "rotate(-65)");;
 
-		const domain = [d3.min(data.shifts) - 0.5, d3.max(data.shifts) + 0.5];
+		const domain = [d3.min(data.shifts) - 0.25, d3.max(data.shifts) + 0.25];
 		if (domain[0] > -2)
 			domain[0] = -2;
 		if (domain[1] < 2)
@@ -275,7 +255,7 @@ class Plot {
 			.attr("x", d => x(d.x) + x.bandwidth() / 2)
 			.attr("y", d => y(d.y))
 			.attr("dy", d => d.y > 0 ? "-0.25em" : "1em")
-			.text(d => CODON_MAP.get(d.x))
+			.text(d => CODONS[d.x].aa)
 
 		label.exit()
 			.remove();
