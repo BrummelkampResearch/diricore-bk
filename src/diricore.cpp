@@ -166,6 +166,10 @@ void diricore_project::create(const fs::path &input_dir, const std::vector<fs::p
 	// --------------------------------------------------------------------
 	// Collect statistics
 
+	teelog << std::string(80, '-') << '\n'
+		   << floor<seconds>(std::chrono::system_clock::now()) << '\n'
+		   << "Collecting statistics\n";
+
 	m_manifest["statistics"] = collect_stats();
 
 	// --------------------------------------------------------------------
@@ -270,6 +274,8 @@ json diricore_project::collect_stats() const
 
 	if (eptr)
 		std::rethrow_exception(eptr);
+	
+	std::sort(result.begin(), result.end(), [](json &a, json &b) { return a["file"].template get<std::string>() < b["file"].template get<std::string>(); });
 
 	return result;
 }
