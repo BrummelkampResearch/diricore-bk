@@ -229,7 +229,7 @@ function(write_version_header dir)
 	# If git was found, fetch the git description string
 	if(GIT_HASH)
 		execute_process(
-			COMMAND "${GIT_EXECUTABLE}" describe --dirty --match=build
+			COMMAND "${GIT_EXECUTABLE}" describe --dirty --match=build --tags
 			WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
 			RESULT_VARIABLE res
 			OUTPUT_VARIABLE out
@@ -238,7 +238,7 @@ function(write_version_header dir)
 		if(res EQUAL 0)
 			set(REVISION_STRING "${out}")
 		else()
-			message(STATUS "Git hash not found, does this project has a 'build' tag?")
+			message(STATUS "Git hash not found, does this project have a 'build' tag?")
 		endif()
 	else()
 		message(STATUS "Git hash not found")
