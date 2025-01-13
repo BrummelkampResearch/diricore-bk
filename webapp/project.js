@@ -70,12 +70,9 @@ const CODONS = {
 	TTT: { order: 39, aa: 'F' }
 }
 
-class Plot {
+export class Plot {
 	constructor(svg) {
 		this.svg = d3.select(svg);
-
-		this.dataset_id = null;
-		this.control_id = null;
 
 		// const plotContainerNode = this.svg.node();
 		const bBoxWidth = 1024; //plotContainerNode.clientWidth;
@@ -131,51 +128,97 @@ class Plot {
 		this.plotData = this.plot.append('g')
 			.attr("width", this.width)
 			.attr("height", this.height);
+
+
+		// Other stuff
+
+		const downloadBtn = document.getElementById("download-svg-btn");
+		downloadBtn.addEventListener("click", (e) => {
+			// get svg source.
+
+			const source = plot.getSVGSource();
+
+			//convert svg source to URI data scheme.
+			const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = "diricore-plot.svg";
+			document.body.appendChild(link);
+			link.click();
+			document.body.removeChild(link);
+		});
 	}
 
-	selectDataset(id) {
-		this.dataset_id = id;
+	set minReads(value) {
+		this._minReads = value;
 		this.update();
 	}
 
-	selectControl(id) {
-		this.control_id = id;
+	get minReads() {
+		return this._minReads;
+	}
+
+	set lookahead(value) {
+		this._lookahead = value;
+		this.update();
+	}
+
+	get lookahead() {
+		return this._lookahead;
+	}
+
+	set expProject(value) {
+		this._expProject = value;
+		this.update();
+	}
+
+	set expDataset(value) {
+		this._expDataset = value;
+		this.update();
+	}
+
+	set cntrlProject(value) {
+		this._cntrlProject = value;
+		this.update();
+	}
+
+	set cntrlDataset(value) {
+		this._cntrlDataset = value;
 		this.update();
 	}
 
 	async update() {
+
 		const div = document.getElementById("plot");
 
-		if (this.dataset_id === null || this.control_id === null || this.control_id === this.dataset_id) {
+		if (this._expProject == null || this._expDataset == null || this._cntrlProject == null || this._cntrlDataset == null) {
 			div.classList.remove("has-data");
 			return;
 		}
-
+	
 		div.classList.add("has-data");
-
-		const minReads = document.getElementById("min-reads");
-		const min_reads = minReads.value;
-
-		let lookahead = 3;
-		if (document.getElementById("btn-3").checked)
-			lookahead = 3;
-		else if (document.getElementById("btn-4").checked)
-			lookahead = 4;
-		else if (document.getElementById("btn-5").checked)
-			lookahead = 5;
-		else if (document.getElementById("btn-6").checked)
-			lookahead = 6;
-
-		const data = await fetch(`subsequencedata?project=${project_id}&dataset=${this.dataset_id}&control=${this.control_id}&min-reads=${min_reads}&lookahead=${lookahead}`)
-			.then(r => {
-				if (r.ok)
-					return r.json();
-				else
-					throw `Error fetching data, status code was ${r.status}`;
-			});
-
+	
+		const fd = new FormData();
+		fd.append("min-reads", this._minReads);
+		fd.append("lookahead", this._lookahead);
+		fd.append("experiment-project", this._expProject);
+		fd.append("experiment-dataset", this._expDataset);
+		fd.append("control-project", this._cntrlProject);
+		fd.append("control-dataset", this._cntrlDataset);
+	
+		const data = await fetch('subsequencedata', {
+			method: "POST",
+			body: fd
+		}).then(r => {
+			if (r.ok)
+				return r.json();
+			else
+				throw `Error fetching data, status code was ${r.status}`;
+		});
+	
 		console.log(data);
-
+	
 		const geneCount = document.getElementById("gene-count");
 		geneCount.textContent = data.gene_count;
 
@@ -277,61 +320,3 @@ class Plot {
 		return '<?xml version="1.0" standalone="no"?>\r\n' + source;
 	}
 }
-
-let plot;
-
-
-window.addEventListener("load", () => {
-
-	const svg = document.getElementById("plot-svg");
-
-	plot = new Plot(svg);
-
-	const datasetList = document.getElementById("datasetList");
-	const controlList = document.getElementById("controlList");
-
-	datasetList.addEventListener("change", () => {
-		plot.selectDataset(datasetList.value === "Choose..." ? null : datasetList.value);
-	})
-
-	controlList.addEventListener("change", () => {
-		plot.selectControl(controlList.value === "Choose..." ? null : controlList.value);
-	})
-
-	datasetList.value = 'Choose...';
-	controlList.value = 'Choose...';
-
-	const minReads = document.getElementById("min-reads");
-	minReads.addEventListener("change", () => {
-		plot.update();
-	})
-
-	for (let i = 3; i <= 6; ++i) {
-		const btn = document.getElementById(`btn-${i}`);
-		btn.addEventListener("click", () => { plot.update(); })
-	}
-
-	// const projectList = document.getElementById("projectList");
-	// projectList.addEventListener("change", () => {
-	// 	window.location = `project?id=${projectList.value}`;
-	// })
-
-	// download svg
-
-	const downloadBtn = document.getElementById("download-svg-btn");
-	downloadBtn.addEventListener("click", (e) => {
-		// get svg source.
-
-		const source = plot.getSVGSource();
-
-		//convert svg source to URI data scheme.
-		const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
-
-		const link = document.createElement("a");
-		link.href = url;
-		link.download = "diricore-plot.svg";
-		document.body.appendChild(link);
-		link.click();
-		document.body.removeChild(link);
-	});
-})

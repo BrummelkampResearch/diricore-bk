@@ -51,5 +51,10 @@ struct SubSequenceShifts
 	}
 };
 
-SubSequenceShifts load_subsequence_shift_data(const std::filesystem::path &project,
-	const std::string &dataset, const std::string &control, int min_reads, int lookahead);
+// SubSequenceShifts load_subsequence_shift_data(const std::filesystem::path &project,
+// 	const std::string &dataset, const std::string &control, int min_reads, int lookahead);
+
+SubSequenceShifts load_subsequence_shift_data(
+	const std::filesystem::path &experiment, const std::string &experiment_dataset,
+	const std::filesystem::path &control, const std::string &control_dataset,
+	int min_reads, int lookahead);

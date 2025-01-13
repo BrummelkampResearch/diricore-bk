@@ -814,8 +814,10 @@ void run_subsequence_analysis(const fs::path &project,
 
 // --------------------------------------------------------------------
 
-SubSequenceShifts load_subsequence_shift_data(const std::filesystem::path &project,
-	const std::string &dataset, const std::string &control, int min_reads, int lookahead)
+SubSequenceShifts load_subsequence_shift_data(
+	const std::filesystem::path &experiment, const std::string &experiment_dataset,
+	const std::filesystem::path &control, const std::string &control_dataset,
+	int min_reads, int lookahead)
 {
 	if (lookahead < 3 or lookahead > 6)
 		throw std::invalid_argument("Lookahead not in range [3-6]");
@@ -823,9 +825,11 @@ SubSequenceShifts load_subsequence_shift_data(const std::filesystem::path &proje
 	// as index
 	lookahead -= 3;
 
-	H5::H5File file(project / "frames.h5", H5F_ACC_RDONLY);
-	H5::DataSet dataset1 = file.openDataSet("/" + dataset);
-	H5::DataSet dataset2 = file.openDataSet("/" + control);
+	H5::H5File file1(experiment / "frames.h5", H5F_ACC_RDONLY);
+	H5::DataSet dataset1 = file1.openDataSet("/" + experiment_dataset);
+
+	H5::H5File file2(control / "frames.h5", H5F_ACC_RDONLY);
+	H5::DataSet dataset2 = file2.openDataSet("/" + control_dataset);
 
 	auto space1 = dataset1.getSpace();
 	auto space2 = dataset2.getSpace();
@@ -896,3 +900,86 @@ SubSequenceShifts load_subsequence_shift_data(const std::filesystem::path &proje
 
 	return result;
 }
+
+// SubSequenceShifts load_subsequence_shift_data(const std::filesystem::path &project,
+// 	const std::string &dataset, const std::string &control, int min_reads, int lookahead)
+// {
+// 	if (lookahead < 3 or lookahead > 6)
+// 		throw std::invalid_argument("Lookahead not in range [3-6]");
+	
+// 	// as index
+// 	lookahead -= 3;
+
+// 	H5::H5File file(project / "frames.h5", H5F_ACC_RDONLY);
+// 	H5::DataSet dataset1 = file.openDataSet("/" + dataset);
+// 	H5::DataSet dataset2 = file.openDataSet("/" + control);
+
+// 	auto space1 = dataset1.getSpace();
+// 	auto space2 = dataset2.getSpace();
+
+// 	if (space1.getSimpleExtentNdims() != 3 or space2.getSimpleExtentNdims() != 3)
+// 		throw std::runtime_error("Unexpected data dimensions");
+
+// 	hsize_t dim1[3], dim2[3];
+
+// 	space1.getSimpleExtentDims(dim1);
+// 	space2.getSimpleExtentDims(dim2);
+
+// 	if (dim1[0] != dim2[0] or dim1[1] != dim2[1] or dim1[2] != dim2[2])
+// 		throw std::runtime_error("Inconsistent dimensions");
+
+// 	auto N = dim1[0] * dim1[1] * dim1[2];
+
+// 	CountMatrixT<float> data1(dim1[0]);
+// 	dataset1.read(data1.data(), H5::PredType::NATIVE_FLOAT);
+
+// 	CountMatrixT<float> data2(dim1[0]);
+// 	dataset2.read(data2.data(), H5::PredType::NATIVE_FLOAT);
+
+// 	std::vector<float> ds(dim1[2], 0), cs(dim1[2], 0);
+
+// 	SubSequenceShifts result{};
+
+// 	for (size_t g_ix = 0; g_ix < dim1[0]; ++g_ix)
+// 	{
+// 		size_t GC_1 = 0, GC_2 = 0;
+
+// 		for (size_t codon_ix = 0; codon_ix < dim1[2]; ++codon_ix)
+// 		{
+// 			GC_1 += data1.get(g_ix, lookahead, codon_ix);
+// 			GC_2 += data2.get(g_ix, lookahead, codon_ix);
+// 		}
+
+// 		if (GC_1 < min_reads or GC_2 < min_reads)
+// 			continue;
+		
+// 		++result.gene_count;
+
+// 		// Normalize data
+// 		for (size_t codon_ix = 0; codon_ix < dim1[2]; ++codon_ix)
+// 		{
+// 			// data1.set(g_ix, lookahead, codon_ix, data1.get(g_ix, lookahead, codon_ix) / GC_1);
+// 			// data2.set(g_ix, lookahead, codon_ix, data2.get(g_ix, lookahead, codon_ix) / GC_2);
+
+// 			assert(codon_ix < ds.size());
+// 			ds[codon_ix] += data1.get(g_ix, lookahead, codon_ix) / GC_1;
+// 			cs[codon_ix] += data2.get(g_ix, lookahead, codon_ix) / GC_2;
+// 		}
+// 	}
+
+// 	if (result.gene_count > 0)
+// 	{
+// 		for (auto &dv : ds)
+// 			dv /= ds.size();
+		
+// 		for (auto &cv : cs)
+// 			cv /= cs.size();
+		
+// 		result.shifts.resize(dim1[2]);
+
+// 		for (size_t i = 0; i < dim1[2]; ++i)
+// 			result.shifts[i] = cs[i] ? (ds[i] - cs[i]) / cs[i] : 0;
+// 	}
+
+// 	return result;
+// }

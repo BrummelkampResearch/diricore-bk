@@ -17,14 +17,90 @@
 	<nav z2:replace="~{menu :: navbar('index')}"></nav>
 
 	<div class="container site-content mt-3">
+		<div class="row mb-3 experiment">
+			<div class="col-sm-4">
+				<div class="input-group input-group-sm">
+					<div class="input-group-text" for="projectList1">project</div>
+					<select class="form-select project" id="projectList1" data-kind="experiment">
+						<option z2:each="project: ${projects}" z2:attr="data-project=${project.name}"
+							z2:text="${project.name}" z2:selected="${project.name==#request.getParamter('project')}">
+						</option>
+					</select>
+				</div>
+			</div>
 
-		<div class="input-group input-group-sm">
-			<div class="input-group-text" for="projectList">project</div>
-			<select class="form-select" id="projectList">
-				<option>Choose...</option>
-				<option z2:each="project: ${projects}" z2:attr="data-project=${project.name}"
-					z2:text="${project.name}" z2:selected="${project.name==#request.getParamter('project')}"></option>
-			</select>
+			<div class="col-sm-8">
+				<div class="input-group input-group-sm">
+					<div class="input-group-text" for="datasetList1">dataset</div>
+					<select class="form-select dataset" id="datasetList1" data-kind="experiment">
+						<option>Choose...</option>
+						<option z2:each="dataset: ${project.datasets}" z2:attr="data-dataset=${dataset}"
+							z2:text="${dataset}"></option>
+					</select>
+				</div>
+			</div>
+		</div>
+
+		<div class="row mb-3 control">
+			<div class="col-sm-4">
+				<div class="input-group input-group-sm">
+					<div class="input-group-text" for="projectList2">project</div>
+					<select class="form-select project" id="projectList2" data-kind="control">
+						<option z2:each="project: ${projects}" z2:attr="data-project=${project.name}"
+							z2:text="${project.name}" z2:selected="${project.name==#request.getParamter('project')}">
+						</option>
+					</select>
+				</div>
+			</div>
+
+			<div class="col-sm-8">
+				<div class="input-group input-group-sm">
+					<div class="input-group-text" for="datasetList2">dataset</div>
+					<select class="form-select dataset" id="datasetList2" data-kind="control">
+						<option>Choose...</option>
+						<option z2:each="dataset: ${project.datasets}" z2:attr="data-dataset=${dataset}"
+							z2:text="${dataset}"></option>
+					</select>
+				</div>
+			</div>
+		</div>
+
+		<hr />
+
+		<div class="input-group input-group-sm mt-2">
+			<div class="input-group-text">lookahead</div>
+			<div class="btn-group btn-group-sm" role="group" data-toggle="buttons">
+				<input type="radio" class="btn-check lookahead" name="lookahead" autocomplete="off" data-value="3" id="btn-3"
+					checked="checked" />
+				<label for="btn-3" class="btn btn-secondary">3</label>
+
+				<input type="radio" class="btn-check lookahead" name="lookahead" autocomplete="off" data-value="4" id="btn-4" />
+				<label for="btn-4" class="btn btn-secondary">4</label>
+
+				<input type="radio" class="btn-check lookahead" name="lookahead" autocomplete="off" data-value="5" id="btn-5" />
+				<label for="btn-5" class="btn btn-secondary">5</label>
+
+				<input type="radio" class="btn-check lookahead" name="lookahead" autocomplete="off" data-value="6" id="btn-6" />
+				<label for="btn-6" class="btn btn-secondary">6</label>
+			</div>
+		</div>
+
+		<div class="input-group input-group-sm mt-2">
+			<label class="input-group-text" for='min-reads'>min reads</label>
+			<input type="number" min="0" max="100000" step="1" id="min-reads" maxlength="8" size="5" placeholder="100"
+				class="form-control" value="100" />
+		</div>
+
+
+		<div class="plot no-data mt-5" id="plot">
+			<p>Number of genes: <span id="gene-count"></span></p>
+
+			<svg width="1024px" height="600px" id="plot-svg"></svg>
+
+			<hr />
+
+			<button type="button" class="btn btn-sm btn-outline-secondary model-button" id="download-svg-btn">
+				<i class="bi bi-download"></i> Download SVG</button>
 		</div>
 
 	</div>

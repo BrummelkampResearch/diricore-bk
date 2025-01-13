@@ -1,17 +1,17 @@
 /*-
  * SPDX-License-Identifier: BSD-2-Clause
- * 
+ *
  * Copyright (c) 2024 NKI/AVL, Netherlands Cancer Institute
- * 
+ *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are met:
- * 
+ *
  * 1. Redistributions of source code must retain the above copyright notice, this
  *    list of conditions and the following disclaimer
  * 2. Redistributions in binary form must reproduce the above copyright notice,
  *    this list of conditions and the following disclaimer in the documentation
  *    and/or other materials provided with the distribution.
- * 
+ *
  * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
  * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
  * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
@@ -55,10 +55,10 @@ struct Project
 	std::string name;
 	std::vector<std::string> datasets;
 
-	template<typename Archive>
-	void serialize(Archive& ar, unsigned long version)
+	template <typename Archive>
+	void serialize(Archive &ar, unsigned long version)
 	{
-		ar & zeep::name_value_pair("name", name) & zeep::name_value_pair("datasets", datasets);
+		ar &zeep::name_value_pair("name", name) & zeep::name_value_pair("datasets", datasets);
 	}
 };
 
@@ -75,9 +75,13 @@ class diricore_web_controller : public zeep::http::html_controller
 
 		map_get("", &diricore_web_controller::index);
 
-		map_get("project", &diricore_web_controller::get_project, "id");
-		map_get("subsequencedata", &diricore_web_controller::subsequencedata, "project", "dataset", "control", "min-reads", "lookahead");
+		map_post("subsequencedata", &diricore_web_controller::subsequencedata,
+			"experiment-project", "experiment-dataset",
+			"control-project", "control-dataset",
+			"min-reads", "lookahead");
 		map_get("statistics", &diricore_web_controller::get_statistics, "id");
+
+		map_get("project/{project_id}/datasets", &diricore_web_controller::get_datasets, "project_id");
 
 		mount("{css,scripts,fonts,images,favicon}/", &diricore_web_controller::handle_file);
 	}
@@ -92,11 +96,11 @@ class diricore_web_controller : public zeep::http::html_controller
 		{
 			if (not pi->is_directory())
 				continue;
-			
+
 			std::error_code ec;
 			if (not fs::exists(pi->path() / "frames.h5"))
 				continue;
-			
+
 			projects.emplace_back(pi->path().filename().string());
 		}
 
@@ -106,9 +110,11 @@ class diricore_web_controller : public zeep::http::html_controller
 	}
 
 	zeep::http::reply index(const zeep::http::scope &scope);
-	zeep::http::reply get_project(const zeep::http::scope &scope, const std::string &project_id);
-	zeep::http::reply subsequencedata(const zeep::http::scope &scope, const std::string &project_id,
-		const std::string &dataset_id, const std::string &control_id, int min_reads, int lookahead);
+	zeep::http::reply get_datasets(const zeep::http::scope &scope, const std::string &project_id);
+	zeep::http::reply subsequencedata(const zeep::http::scope &scope,
+		const std::string &experiment_project_id, const std::string &experiment_dataset_id,
+		const std::string &control_project_id, const std::string &control_dataset_id,
+		int min_reads, int lookahead);
 
 	zeep::http::reply get_statistics(const zeep::http::scope &scope, std::optional<std::string> project_id);
 	// zeep::http::reply stats_data(const zeep::http::scope &scope, const std::string &project_id);
@@ -124,27 +130,24 @@ zeep::http::reply diricore_web_controller::index(const zeep::http::scope &scope)
 	return get_template_processor().create_reply_from_template("index", sub);
 }
 
-zeep::http::reply diricore_web_controller::get_project(const zeep::http::scope &scope, const std::string &id)
+zeep::http::reply diricore_web_controller::get_datasets(const zeep::http::scope &scope, const std::string &project_id)
 {
-	zeep::http::scope sub(scope);
+	using json = zeep::json::element;
 
-	auto dir = m_diricore_dir / id;
-
-	Project project{ id };
+	auto dir = m_diricore_dir / project_id;
+	json l;
 
 	for (auto di = fs::directory_iterator(dir / "STAR"); di != fs::directory_iterator(); ++di)
 	{
 		if (not di->is_directory())
 			continue;
-		
-		project.datasets.emplace_back(di->path().filename().string());
+
+		l.emplace_back(di->path().filename().string());
 	}
 
-	zeep::json::element j_project;
-	to_element(j_project, project);
-	sub.put("project", j_project);
-
-	return get_template_processor().create_reply_from_template("project", sub);
+	zeep::http::reply r;
+	r.set_content(l);
+	return r;
 }
 
 zeep::http::reply diricore_web_controller::get_statistics(const zeep::http::scope &scope, std::optional<std::string> id)
@@ -158,25 +161,30 @@ zeep::http::reply diricore_web_controller::get_statistics(const zeep::http::scop
 		std::ifstream in(m_file);
 		if (not in.is_open())
 			throw std::runtime_error("Could not open manifest file for project " + *id);
-		
+
 		zeep::json::element e;
 		zeep::json::parse_json(in, e);
 
-	 	sub.put("project_id", *id);
-	 	sub.put("project", e);
+		sub.put("project_id", *id);
+		sub.put("project", e);
 	}
 
 	return get_template_processor().create_reply_from_template("statistics", sub);
 }
 
-zeep::http::reply diricore_web_controller::subsequencedata(const zeep::http::scope &scope, const std::string &project_id,
-		const std::string &dataset_id, const std::string &control_id, int min_reads, int lookahead)
+zeep::http::reply diricore_web_controller::subsequencedata(const zeep::http::scope &scope,
+	const std::string &experiment_project_id, const std::string &experiment_dataset_id,
+	const std::string &control_project_id, const std::string &control_dataset_id,
+	int min_reads, int lookahead)
 {
 	zeep::json::element data;
-	auto sssd = load_subsequence_shift_data(m_diricore_dir / project_id, dataset_id, control_id, min_reads, lookahead);
+	auto sssd = load_subsequence_shift_data(
+		m_diricore_dir / experiment_project_id, experiment_dataset_id,
+		m_diricore_dir / control_project_id, control_dataset_id,
+		min_reads, lookahead);
 	to_element(data, sssd);
 
-	zeep::http::reply result{zeep::http::ok};
+	zeep::http::reply result{ zeep::http::ok };
 	result.set_content(data);
 	return result;
 }

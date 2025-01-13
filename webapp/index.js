@@ -1,9 +1,75 @@
 // import Dropzone from 'dropzone';
 import './style.scss';
+import { Plot } from "./project.js";
+
+async function updateProject(plot, projectList) {
+	const data = await fetch(`project/${projectList.value}/datasets`);
+	const datasets = await data.json();
+
+	const options = [];
+	options.push(document.createElement("option"));
+	options[0].value = "Choose...";
+	options[0].innerHTML = "Choose...";
+
+	datasets.forEach(d => {
+		const option = document.createElement("option");
+		option.value = d;
+		option.innerHTML = d;
+		options.push(option);
+	});
+
+	let ds;
+	switch (projectList.dataset.kind) {
+		case 'experiment':
+			ds = document.querySelector(".experiment select.dataset");
+			plot.expDataset = null;
+			plot.expProject = projectList.value;
+			break;
+
+		case 'control':
+			ds = document.querySelector(".control select.dataset");
+			plot.cntrlDataset = null;
+			plot.cntrlProject = projectList.value;
+			break;
+	}
+
+	ds.replaceChildren(...options);
+}
 
 window.addEventListener("load", () => {
-	const projectList = document.getElementById("projectList");
-	projectList.addEventListener("change", () => {
-		window.location = `project?id=${projectList.value}`;
-	})
+	const svg = document.getElementById("plot-svg");
+
+	const plot = new Plot(svg);
+
+	[...document.querySelectorAll("select.project")]
+		.forEach(pl => {
+			pl.addEventListener("change", (e) => updateProject(plot, pl));
+			pl.dispatchEvent(new Event("change"));
+		});
+
+	[...document.querySelectorAll("select.dataset")]
+		.forEach(sl => sl.addEventListener("change", () => {
+			switch (sl.dataset.kind) {
+				case "experiment":
+					plot.expDataset = sl.value;
+					break;
+
+				case "control":
+					plot.cntrlDataset = sl.value;
+					break;
+			}
+		}));
+
+	const minReads = document.getElementById("min-reads");
+	plot.minReads = minReads.value;
+	minReads.addEventListener("change", () => {
+		plot.minReads = minReads.value;
+	});
+
+	[...document.querySelectorAll("input.lookahead")]
+		.forEach(btn => {
+			btn.addEventListener("click", () => plot.lookahead = btn.dataset.value);
+			if (btn.hasAttribute("checked"))
+				plot.lookahead = btn.dataset.value;
+		});
 })
