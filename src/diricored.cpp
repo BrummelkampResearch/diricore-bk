@@ -24,7 +24,7 @@
  * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include <mcfp.hpp>
+#include <mcfp/mcfp.hpp>
 
 #include <zeep/crypto.hpp>
 #include <zeep/http/daemon.hpp>

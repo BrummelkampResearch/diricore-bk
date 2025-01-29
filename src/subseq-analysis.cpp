@@ -29,7 +29,7 @@
 
 #include "subseq-analysis.hpp"
 
-#include <mcfp.hpp>
+#include <mcfp/mcfp.hpp>
 
 #include <bamtools/api/BamReader.h>
 #include <hdf5/serial/H5Cpp.h>
