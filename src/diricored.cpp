@@ -313,7 +313,7 @@ Command should be either:
 	zeep::http::daemon server([&config, secret]()
 		{
 			auto sc = new zeep::http::security_context(secret, user_service::instance());
-			// sc->add_rule("/{css,scripts,fonts}/**", {});
+			sc->add_rule("/{css,scripts,fonts}/**", {});
 			sc->add_rule("/{login,logout}", {});
 			sc->add_rule("/", {"USER"});
 
