@@ -17,6 +17,9 @@ find_package(HDF5 REQUIRED COMPONENTS C CXX)
 find_package(zeep 6.0.16 REQUIRED)
 find_package(Mrc REQUIRED)
 find_package(gxrio REQUIRED)
+find_package(libpqxx 7.7.4 REQUIRED)
+
+pkg_check_modules(PKG_PQ REQUIRED IMPORTED_TARGET libpq)
 
 set(CONFIG_PATH "${CMAKE_INSTALL_FULL_SYSCONFDIR}")
 set(DIRICORED_EXE "${CMAKE_INSTALL_FULL_SBINDIR}/diricored")
@@ -30,11 +33,9 @@ include(VersionString)
 write_version_header(${PROJECT_SOURCE_DIR}/src)
 
 # Resources
-
 mrc_write_header(${CMAKE_SOURCE_DIR}/src/mrsrc.hpp)
 
-# 
-
+#
 add_executable(diricore
 	${PROJECT_SOURCE_DIR}/src/diricore.cpp
 	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
@@ -47,7 +48,6 @@ mrc_target_resources(diricore ${CMAKE_SOURCE_DIR}/scripts)
 install(TARGETS diricore DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 # yarn rules for javascripts
-
 find_program(YARN yarn REQUIRED)
 
 set(webpack_input
@@ -58,11 +58,11 @@ set(webpack_input
 	${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js
 )
 
-set(webpack_output ${CMAKE_CURRENT_SOURCE_DIR}/docroot/scripts/index.js)
+set(webpack_output ${CMAKE_CURRENT_SOURCE_DIR}/docroot/dist/index.js)
 
 add_custom_command(
-	OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/docroot/scripts/index.js
-	BYPRODUCTS 
+	OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/docroot/dist/index.js
+	BYPRODUCTS
 	DEPENDS ${webpack_input}
 	COMMAND ${YARN} run $<IF:$<CONFIG:Debug>,build,build-production>
 	WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
@@ -71,17 +71,20 @@ add_custom_command(
 add_custom_target(webpack DEPENDS ${webpack_output})
 
 add_executable(diricored
+	${PROJECT_SOURCE_DIR}/src/db-connection.cpp
 	${PROJECT_SOURCE_DIR}/src/diricored.cpp
-	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
+	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp
+	${PROJECT_SOURCE_DIR}/src/user-service.cpp)
 
 target_include_directories(diricored PRIVATE ${bamtools_INCLUDE_DIR})
-target_link_libraries(diricored bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)
+target_link_libraries(diricored bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep
+	PkgConfig::PKG_PQ libpqxx::pqxx)
 
 add_dependencies(diricored webpack)
 
 mrc_target_resources(diricored
 	${PROJECT_SOURCE_DIR}/docroot/
-	)
+)
 
 install(TARGETS diricored DESTINATION ${CMAKE_INSTALL_SBINDIR})
 

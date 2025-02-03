@@ -3,7 +3,7 @@ const path = require('path');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 
 const SCRIPTS = __dirname + "/webapp/";
-const DEST = __dirname + "/docroot/scripts/";
+const DEST = __dirname + "/docroot/dist/";
 
 module.exports = (env) => {
 
@@ -13,7 +13,8 @@ module.exports = (env) => {
 		entry: {
 			index: SCRIPTS + "index.js",
 			project: SCRIPTS + "project.js",
-			statistics: SCRIPTS + "statistics.js"
+			statistics: SCRIPTS + "statistics.js",
+			style: SCRIPTS + "style.scss"
 		},
 		
 		devServer: {
@@ -44,7 +45,7 @@ module.exports = (env) => {
 				{
 					test: /\.(sa|sc|c)ss$/i,
 					use: [
-						PRODUCTION ? MiniCssExtractPlugin.loader : "style-loader",
+						MiniCssExtractPlugin.loader,
 						"css-loader",
 						"postcss-loader",
 						"sass-loader"
@@ -70,7 +71,7 @@ module.exports = (env) => {
 
 		target: 'web',
 
-		plugins: []
+		plugins: [new MiniCssExtractPlugin({})]
 	};
 
 	if (PRODUCTION) {
@@ -79,8 +80,7 @@ module.exports = (env) => {
 		webpackConf.plugins.push(
 			new CleanWebpackPlugin({
 				verbose: true
-			}),
-			new MiniCssExtractPlugin({})
+			})
 		);
 
 		// webpackConf.optimization.minimizer.push(
