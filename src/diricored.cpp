@@ -29,6 +29,7 @@
 #include <zeep/crypto.hpp>
 #include <zeep/http/daemon.hpp>
 #include <zeep/http/html-controller.hpp>
+#include <zeep/http/login-controller.hpp>
 #include <zeep/http/rest-controller.hpp>
 #include <zeep/json/serializer.hpp>
 
@@ -36,9 +37,11 @@
 #include <archive_entry.h>
 
 #include "config.hpp"
+#include "db-connection.hpp"
 #include "mrsrc.hpp"
 #include "revision.hpp"
 #include "subseq-analysis.hpp"
+#include "user-service.hpp"
 
 #include <condition_variable>
 #include <iostream>
@@ -83,7 +86,7 @@ class diricore_web_controller : public zeep::http::html_controller
 
 		map_get("project/{project_id}/datasets", &diricore_web_controller::get_datasets, "project_id");
 
-		mount("{css,scripts,fonts,images,favicon}/", &diricore_web_controller::handle_file);
+		mount("{dist,fonts,images,favicon}/**", &diricore_web_controller::handle_file);
 	}
 
 	void init_scope(zeep::http::scope &scope)
@@ -212,13 +215,25 @@ int main(int argc, char *const argv[])
 		mcfp::make_option<uint16_t>("port", 3001, "Port to listen to"),
 		mcfp::make_option("no-daemon,F", "Do not fork into background"),
 		mcfp::make_option<std::string>("user,u", "www-data", "User to run the daemon"),
-		mcfp::make_option<std::string>("context", "The external address for this service"));
+
+		mcfp::make_option<std::string>("context", "The external address for this service"),
+		mcfp::make_option<std::string>("secret", "Secret hashed used in user authentication"),
+
+		mcfp::make_option<std::string>("db-host", "Database host"),
+		mcfp::make_option<std::string>("db-port", "Database port"),
+		mcfp::make_option<std::string>("db-dbname", "Database name"),
+		mcfp::make_option<std::string>("db-user", "Database user name"),
+		mcfp::make_option<std::string>("db-password", "Database password")
+
+		//
+
+	);
 
 	std::error_code ec;
 	config.parse(argc, argv, ec);
 	if (ec)
 	{
-		std::cerr << "Error parsing arguments: " << ec.message() << std::endl;
+		std::cerr << "Error parsing arguments: " << ec.message() << "\n";
 		return 1;
 	}
 
@@ -230,7 +245,7 @@ int main(int argc, char *const argv[])
 
 	if (config.operands().size() != 1 or config.has("help"))
 	{
-		std::cout << config << std::endl
+		std::cout << config << "\n"
 				  << R"(
 Command should be either:
 
@@ -238,33 +253,90 @@ Command should be either:
     stop      stop a running server
     status    get the status of a running server
     reload    restart a running server with new options
-				)" << std::endl;
+)";
 
 		return config.has("help") ? 0 : 1;
 	}
 
+	config.set_ignore_unknown(true);
+
 	config.parse_config_file("config", "diricore.conf", { std::filesystem::current_path().string(), CONFIG_PATH }, ec);
 	if (ec)
 	{
-		std::cerr << "Error parsing config file: " << ec.message() << std::endl;
+		std::cerr << "Error parsing config file: " << ec.message() << " at option " << std::quoted(config.get_last_option()) << "\n";
 		return 1;
 	}
 
-	zeep::http::daemon server([&config]()
+	// --------------------------------------------------------------------
+
+	if (not config.has("db-dbname"))
+	{
+		std::cerr << "Missing db name in configuration\n";
+		exit(1);
+	}
+
+	std::vector<std::string> vConn;
+	for (std::string opt : { "db-host", "db-port", "db-dbname", "db-user", "db-password" })
+	{
+		if (config.count(opt) == 0)
+			continue;
+
+		vConn.push_back(opt.substr(3) + "=" + config.get(opt));
+	}
+
+	db_connection::init(zeep::join(vConn, " "));
+
+	// Try db connection
+	try
+	{
+		pqxx::work t(db_connection::instance().get_connection());
+	}
+	catch (const std::exception &e)
+	{
+		std::cerr << e.what() << '\n';
+		exit(1);
+	}
+
+	user_service::init();
+
+	std::string secret;
+	if (config.has("secret"))
+		secret = config.get("secret");
+	else
+	{
+		secret = zeep::encode_base64(zeep::random_hash());
+		std::cerr << "starting with created secret " << secret << '\n';
+	}
+
+	// --------------------------------------------------------------------
+
+	zeep::http::daemon server([&config, secret]()
 		{
-			auto s = new zeep::http::server("docroot");
+			auto sc = new zeep::http::security_context(secret, user_service::instance());
+			sc->add_rule("/dist/**", {});
+			sc->add_rule("/{login,logout}", {});
+			sc->add_rule("/", {"USER"});
+			sc->add_rule("/statistics", {"USER"});
+
+			sc->set_validate_csrf(true);
+
+			auto s = new zeep::http::server(sc, "docroot");
 
 			// data_service::init();
 
+			s->add_error_handler(new db_error_handler());
+			s->add_controller(new zeep::http::login_controller());
+
 			if (config.has("context"))
 				s->set_context_name(config.get("context"));
+
+			s->add_controller(new user_service_html_controller());
 
 #ifndef NDEBUG
 			s->set_template_processor(new zeep::http::file_based_html_template_processor("docroot"));
 #else
 			s->set_template_processor(new zeep::http::rsrc_based_html_template_processor());
 #endif
-
 			// s->add_controller(new ab_rest_controller());
 			s->add_controller(new diricore_web_controller());
 
@@ -279,9 +351,9 @@ Command should be either:
 		uint16_t port = config.get<uint16_t>("port");
 
 		if (address.find(':') != std::string::npos)
-			std::cout << "starting server at http://[" << address << "]:" << port << '/' << std::endl;
+			std::cout << "starting server at http://[" << address << "]:" << port << '/' << "\n";
 		else
-			std::cout << "starting server at http://" << address << ':' << port << '/' << std::endl;
+			std::cout << "starting server at http://" << address << ':' << port << '/' << "\n";
 
 		if (config.has("no-daemon"))
 			result = server.run_foreground(address, port);
@@ -299,7 +371,7 @@ Command should be either:
 		result = server.reload();
 	else
 	{
-		std::cerr << "Invalid command" << std::endl;
+		std::cerr << "Invalid command\n";
 		result = 1;
 	}
 

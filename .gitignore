@@ -8,5 +8,5 @@ Homo_sapiens.GRCh38.113.gtf
 src/mrsrc.hpp
 node_modules
 docroot/fonts/
-docroot/scripts/
+docroot/dist/
 
