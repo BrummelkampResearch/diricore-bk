@@ -2,8 +2,8 @@ const { CleanWebpackPlugin } = require('clean-webpack-plugin');
 const path = require('path');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 
-const SCRIPTS = __dirname + "/webapp/";
-const DEST = __dirname + "/docroot/scripts/";
+const SCRIPTS = path.resolve(__dirname, "webapp");
+const DEST = path.resolve(__dirname, "docroot");
 
 module.exports = (env) => {
 
@@ -11,9 +11,9 @@ module.exports = (env) => {
 
 	const webpackConf = {
 		entry: {
-			index: SCRIPTS + "index.js",
-			project: SCRIPTS + "project.js",
-			statistics: SCRIPTS + "statistics.js"
+			index: path.resolve(SCRIPTS, "index.js"),
+			project: path.resolve(SCRIPTS, "project.js"),
+			statistics: path.resolve(SCRIPTS, "statistics.js")
 		},
 		
 		devServer: {
@@ -25,7 +25,8 @@ module.exports = (env) => {
 
 		output: {
 			path: DEST,
-			crossOriginLoading: 'anonymous'
+			crossOriginLoading: 'anonymous',
+			filename: "scripts/[name].js"
 		},
 
 		module: {
@@ -56,7 +57,7 @@ module.exports = (env) => {
 					include: path.resolve(__dirname, './node_modules/bootstrap-icons/font/fonts'),
 					type: 'asset/resource',
 					generator: {
-						filename: '../fonts/[name][ext]'
+						filename: 'fonts/[name][ext]'
 					}
 				}
 			]
@@ -70,18 +71,15 @@ module.exports = (env) => {
 
 		target: 'web',
 
-		plugins: []
+		plugins: [
+			new MiniCssExtractPlugin({
+				filename: "css/[name].css"
+			})
+		]
 	};
 
 	if (PRODUCTION) {
 		webpackConf.mode = "production";
-
-		webpackConf.plugins.push(
-			new CleanWebpackPlugin({
-				verbose: true
-			}),
-			new MiniCssExtractPlugin({})
-		);
 
 		// webpackConf.optimization.minimizer.push(
 		// 	new TerserPlugin({ /* additional options here */ }),

@@ -12,7 +12,7 @@ include(FindPkgConfig)
 include(GNUInstallDirs)
 
 find_package(bamtools REQUIRED)
-find_package(libmcfp REQUIRED)
+find_package(mcfp 1.4.0 REQUIRED)
 find_package(HDF5 REQUIRED COMPONENTS C CXX)
 find_package(zeep 6.0.16 REQUIRED)
 find_package(Mrc REQUIRED)
@@ -40,7 +40,7 @@ add_executable(diricore
 	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
 
 target_include_directories(diricore PRIVATE ${bamtools_INCLUDE_DIR})
-target_link_libraries(diricore bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep gxrio::gxrio)
+target_link_libraries(diricore bamtools hdf5::hdf5 hdf5::hdf5_cpp mcfp::mcfp zeep::zeep gxrio::gxrio)
 
 mrc_target_resources(diricore ${CMAKE_SOURCE_DIR}/scripts)
 
@@ -75,7 +75,7 @@ add_executable(diricored
 	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
 
 target_include_directories(diricored PRIVATE ${bamtools_INCLUDE_DIR})
-target_link_libraries(diricored bamtools hdf5::hdf5 hdf5::hdf5_cpp libmcfp::libmcfp zeep::zeep)
+target_link_libraries(diricored bamtools hdf5::hdf5 hdf5::hdf5_cpp mcfp::mcfp zeep::zeep)
 
 add_dependencies(diricored webpack)
 
