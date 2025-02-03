@@ -622,10 +622,7 @@ int main(int argc, char *const argv[])
 
 	if (config.has("help"))
 	{
-		std::cout << config << "\n"
-				  << "\n"
-				  << R"(This is a reimplementation of a python script that was part of diricore.)" << "\n"
-				  << "\n";
+		std::cout << config << "\n\nThis is a reimplementation of a python script that was part of diricore.\n\n";
 		exit(0);
 	}
 

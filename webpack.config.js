@@ -13,7 +13,8 @@ module.exports = (env) => {
 		entry: {
 			index: path.resolve(SCRIPTS, "index.js"),
 			project: path.resolve(SCRIPTS, "project.js"),
-			statistics: path.resolve(SCRIPTS, "statistics.js")
+			statistics: path.resolve(SCRIPTS, "statistics.js"),
+			style: path.resolve(SCRIPTS, "style.scss")
 		},
 		
 		devServer: {
@@ -45,7 +46,7 @@ module.exports = (env) => {
 				{
 					test: /\.(sa|sc|c)ss$/i,
 					use: [
-						PRODUCTION ? MiniCssExtractPlugin.loader : "style-loader",
+						MiniCssExtractPlugin.loader,
 						"css-loader",
 						"postcss-loader",
 						"sass-loader"
@@ -80,6 +81,12 @@ module.exports = (env) => {
 
 	if (PRODUCTION) {
 		webpackConf.mode = "production";
+
+		webpackConf.plugins.push(
+			new CleanWebpackPlugin({
+				verbose: true
+			})
+		);
 
 		// webpackConf.optimization.minimizer.push(
 		// 	new TerserPlugin({ /* additional options here */ }),

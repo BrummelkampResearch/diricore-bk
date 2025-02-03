@@ -444,19 +444,13 @@ int main(int argc, char *const argv[])
 
 	if (config.has("help"))
 	{
-		std::cout << config << "\n"
-				  << "\n"
-				  << R"(This is a reimplementation of a set of python scripts that was part of diricore.)" << "\n"
-				  << "\n";
+		std::cout << config << "\n\nThis is a reimplementation of a set of python scripts that was part of diricore.\n\n";
 		exit(0);
 	}
 
 	if (config.operands().size() != 2)
 	{
-		std::cerr << config << "\n"
-				  << "\n"
-				  << R"(Missing operands (project name, input dir).)" << "\n"
-				  << "\n";
+		std::cerr << config << "\n\nMissing operands (project name, input dir).\n\n";
 		exit(1);
 	}
 
