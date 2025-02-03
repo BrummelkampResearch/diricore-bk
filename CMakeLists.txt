@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(FindPkgConfig)
 include(GNUInstallDirs)
 
-find_package(bamtools)
+find_package(bamtools REQUIRED)
 find_package(libmcfp REQUIRED)
 find_package(HDF5 REQUIRED COMPONENTS C CXX)
 find_package(zeep 6.0.16 REQUIRED)
