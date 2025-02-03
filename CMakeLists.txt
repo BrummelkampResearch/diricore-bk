@@ -58,10 +58,10 @@ set(webpack_input
 	${CMAKE_CURRENT_SOURCE_DIR}/webpack.config.js
 )
 
-set(webpack_output ${CMAKE_CURRENT_SOURCE_DIR}/docroot/dist/index.js)
+set(webpack_output ${CMAKE_CURRENT_SOURCE_DIR}/docroot/scripts/index.js)
 
 add_custom_command(
-	OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/docroot/dist/index.js
+	OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/docroot/scripts/index.js
 	BYPRODUCTS
 	DEPENDS ${webpack_input}
 	COMMAND ${YARN} run $<IF:$<CONFIG:Debug>,build,build-production>

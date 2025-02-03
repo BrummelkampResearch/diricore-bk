@@ -8,17 +8,17 @@
 
 	<title>Diricore - Brummelkamp edition</title>
 
-	<script defer="defer" z2:src="@{/dist/statistics.js}"></script>
+	<script defer="defer" z2:src="@{/scripts/statistics.js}"></script>
 
 	<script z2:inline="javascript">
 		const project_id = /*[[${project_id}]]*/ null;
 	</script>
 
-	<link rel="stylesheet" z2:href="@{/dist/index.css}" />
+	<link rel="stylesheet" z2:href="@{/css/index.css}" />
 </head>
 
 <body class="site">
-	<nav z2:replace="~{menu :: navbar('index')}"></nav>
+	<nav z2:replace="~{menu :: navbar('statistics')}"></nav>
 
 	<div class="container site-content">
 

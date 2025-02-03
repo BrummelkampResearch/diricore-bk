@@ -84,18 +84,18 @@ module.exports = (env) => {
 
 		webpackConf.plugins.push(
 			new CleanWebpackPlugin({
-				verbose: true
+				verbose: true,
+				cleanOnceBeforeBuildPatterns: [
+					'css/*',
+					'fonts/*',
+					'scripts/*',
+				]
+				
 			})
 		);
-
-		// webpackConf.optimization.minimizer.push(
-		// 	new TerserPlugin({ /* additional options here */ }),
-		// 	new UglifyJsPlugin({ parallel: 4 })
-		// );
 	} else {
 		webpackConf.mode = "development";
 		webpackConf.devtool = 'source-map';
-		// webpackConf.plugins.push(new webpack.optimize.AggressiveMergingPlugin())
 	}
 
 	return webpackConf;
