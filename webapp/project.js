@@ -356,16 +356,43 @@ export class Plot {
 		const templ = document.getElementById("codon-template");
 		const fmt = d3.format(".2f");
 
-		const rows = shifts.map((shift, i) => {
-			const sz = cz(i);
+		const zscores = shifts.map((shift, i) => cz(i));
+
+		// calculate a jackknife sd
+
+		// const j_sum = zscores.reduce((a, b) => a + b.zscore, 0);
+		// const j_scores = zscores.map((sz, i) => (j_sum - sz.zscore) / (N - 1));
+		const j_sum = data.reduce((a, b) => a + b, 0);
+		const j_scores = data.map((v) => (j_sum - v) / (N - 1));
+		const j_scoreSum = j_scores.reduce((a, b) => a + b, 0);
+		const j_scoreAvg = j_scoreSum / N;
+		const j_sumD = j_scores.reduce((a, z) => a + (z - j_scoreAvg) * (z - j_scoreAvg), 0);
+		const j_SD = Math.sqrt((N - 1) * j_sumD / N);
+
+		console.log("j_sd: ", j_SD, " j_avg: ", j_sumD / N);
+
+		const j_sd_span = document.getElementById("j_sd");
+		if (j_sd_span) {
+			j_sd_span.textContent = fmt(j_SD);
+		}
+
+		//	
+
+		const rows = zscores.map((sz, i) => {
+			const shift = shifts[i];
 			const clone = templ.content.cloneNode(true);
 			const td = clone.querySelectorAll("td");
+
+			// const zscore = (shift.y - j_scoreAvg) / j_SD;
+			const zscore = sz.zscore;
+
 			td[0].textContent = `${shift.x} (${CODONS[shift.x].aa})`;
 			td[1].textContent = fmt(shift.y);
 			td[2].textContent = fmt(sz.avg);
 			td[3].textContent = fmt(sz.sd);
-			td[4].textContent = fmt(sz.zscore);
-			return [clone, sz.zscore];
+			td[4].textContent = fmt(zscore);
+
+			return [clone, zscore];
 		}).sort((a, b) => Math.abs(a[1]) < Math.abs(b[1]))
 			.map(a => a[0]);
 
