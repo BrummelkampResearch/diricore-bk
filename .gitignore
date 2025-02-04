@@ -10,3 +10,4 @@ node_modules
 docroot/css
 docroot/fonts/
 docroot/scripts/
+diricore.conf

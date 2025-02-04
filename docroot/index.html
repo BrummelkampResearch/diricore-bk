@@ -103,6 +103,36 @@
 				<i class="bi bi-download"></i> Download SVG</button>
 		</div>
 
+		<hr/>
+
+		<template id="codon-template">
+			<tr>
+				<td></td>
+				<td style="text-align: right;"></td>
+				<td style="text-align: right;"></td>
+				<td style="text-align: right;"></td>
+				<td style="text-align: right;"></td>
+			</tr>
+		</template>
+
+		<table class="table table-sm caption-top">
+			<caption>Jackknife Z-scores per codon</caption>
+			<thead>
+				<tr>
+					<td colspan="2"></td>
+					<th colspan="3" style="text-align: right;">Jackknife scores</th>
+				</tr>
+				<tr>
+					<th>codon</th>
+					<th style="text-align: right;">shift</th>
+					<th style="text-align: right;">avg</th>
+					<th style="text-align: right;">sd</th>
+					<th style="text-align: right;">z-score</th>
+				</tr>
+			</thead>
+			<tbody id="z-scores"></tbody>
+		</table>
+
 	</div>
 
 	<footer z2:replace="~{footer::content}"></footer>
