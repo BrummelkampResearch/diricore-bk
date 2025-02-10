@@ -219,9 +219,9 @@ export class Plot {
 			div.classList.remove("has-data");
 			return;
 		}
-	
+
 		div.classList.add("has-data");
-	
+
 		const fd = new FormData();
 		fd.append("min-reads", this._minReads);
 		fd.append("lookahead", this._lookahead);
@@ -229,7 +229,7 @@ export class Plot {
 		fd.append("experiment-dataset", this._expDataset);
 		fd.append("control-project", this._cntrlProject);
 		fd.append("control-dataset", this._cntrlDataset);
-	
+
 		const data = await fetch('subsequencedata', {
 			method: "POST",
 			body: fd
@@ -237,11 +237,11 @@ export class Plot {
 			if (r.ok)
 				return r.json();
 			else
-				throw `Error fetching data, status code was ${r.status}`;
+				alert(`Error fetching data, status code was ${r.status}`);
 		});
-	
+
 		console.log(data);
-	
+
 		const geneCount = document.getElementById("gene-count");
 		geneCount.textContent = data.gene_count;
 
@@ -326,6 +326,50 @@ export class Plot {
 		label.exit()
 			.remove();
 
+		// jackknife
+
+		this.calculateJackknifeScores(shifts);
+	}
+
+	calculateJackknifeScores(shifts) {
+		console.log(shifts);
+
+		const data = shifts.map(shift => shift.y);
+		const N = data.length;
+
+		function cz(i) {
+			const t = data.slice();
+			const v = t.splice(i, 1);
+			const avg = t.reduce((a, b) => a + b, 0) / t.length;
+			const sd = Math.sqrt(t.reduce((a, b) => a + (b - avg) * (b - avg), 0) / t.length);
+			const zscore = (v - avg) / sd;
+
+			return {
+				v: v[0],
+				avg: avg,
+				sd: sd,
+				zscore: zscore
+			}
+		}
+
+		const tbody = document.getElementById("z-scores");
+		const templ = document.getElementById("codon-template");
+		const fmt = d3.format(".2f");
+
+		const rows = shifts.map((shift, i) => {
+			const sz = cz(i);
+			const clone = templ.content.cloneNode(true);
+			const td = clone.querySelectorAll("td");
+			td[0].textContent = `${shift.x} (${CODONS[shift.x].aa})`;
+			td[1].textContent = fmt(shift.y);
+			td[2].textContent = fmt(sz.avg);
+			td[3].textContent = fmt(sz.sd);
+			td[4].textContent = fmt(sz.zscore);
+			return [clone, sz.zscore];
+		}).sort((a, b) => Math.abs(a[1]) < Math.abs(b[1]))
+			.map(a => a[0]);
+
+		tbody.replaceChildren(...rows);
 	}
 
 	getSVGSource() {
