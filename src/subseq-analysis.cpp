@@ -883,12 +883,6 @@ SubSequenceShifts load_subsequence_shift_data(
 
 	if (result.gene_count > 0)
 	{
-		for (auto &dv : ds)
-			dv /= ds.size();
-		
-		for (auto &cv : cs)
-			cv /= cs.size();
-		
 		result.shifts.resize(dim1[2]);
 
 		for (size_t i = 0; i < dim1[2]; ++i)
