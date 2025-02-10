@@ -159,7 +159,7 @@ export class Plot {
 		downloadBtn.addEventListener("click", (e) => {
 			// get svg source.
 
-			const source = plot.getSVGSource();
+			const source = this.getSVGSource();
 
 			//convert svg source to URI data scheme.
 			const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
@@ -356,7 +356,7 @@ export class Plot {
 		const templ = document.getElementById("codon-template");
 		const fmt = d3.format(".2f");
 
-		const zscores = shifts.map((shift, i) => cz(i));
+		// const zscores = shifts.map((shift, i) => cz(i));
 
 		// calculate a jackknife sd
 
@@ -378,19 +378,19 @@ export class Plot {
 
 		//	
 
-		const rows = zscores.map((sz, i) => {
-			const shift = shifts[i];
+		const rows = shifts.map((shift) => {
 			const clone = templ.content.cloneNode(true);
 			const td = clone.querySelectorAll("td");
 
-			// const zscore = (shift.y - j_scoreAvg) / j_SD;
-			const zscore = sz.zscore;
+			const zscore = (shift.y - j_scoreAvg) / j_SD;
+			// const zscore = sz.zscore;
 
 			td[0].textContent = `${shift.x} (${CODONS[shift.x].aa})`;
 			td[1].textContent = fmt(shift.y);
-			td[2].textContent = fmt(sz.avg);
-			td[3].textContent = fmt(sz.sd);
-			td[4].textContent = fmt(zscore);
+			// td[2].textContent = fmt(sz.avg);
+			// td[3].textContent = fmt(sz.sd);
+			// td[4].textContent = fmt(zscore);
+			td[2].textContent = fmt(zscore);
 
 			return [clone, zscore];
 		}).sort((a, b) => Math.abs(a[1]) < Math.abs(b[1]))
