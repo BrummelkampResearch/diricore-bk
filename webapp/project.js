@@ -159,7 +159,7 @@ export class Plot {
 		downloadBtn.addEventListener("click", (e) => {
 			// get svg source.
 
-			const source = plot.getSVGSource();
+			const source = this.getSVGSource();
 
 			//convert svg source to URI data scheme.
 			const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
