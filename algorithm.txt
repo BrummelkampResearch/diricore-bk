@@ -1,0 +1,44 @@
+let data1 be a three dimensional matrix with indices gene_index_nr, lookahead_nr, codon_index_nr
+  with each element in the matrix containing a count of how many times this was found in sample 1
+
+let data2 be a three dimensional matrix with indices gene_index_nr, lookahead_nr, codon_index_nr
+  with each element in the matrix containing a count of how many times this was found in sample 2
+
+NOTE sample 2 is the control sample
+
+constant codon_count := number of possible codons
+
+constant lookahead_nr := the lookahead we're interested in (3, 4, 5 or 6)
+
+let sum_of_normalised_data1 be an array with dimension equal to codon_count
+let sum_of_normalised_data2 be an array with dimension equal to codon_count
+
+for each gene in the transcript
+	
+	var gene_index_nr := index number of gene
+	
+	var GC1 := Sum(data1[gene_index_nr, lookahead_nr, codon_nr)
+        codon_nr = 1 .. codon_count
+	
+	var GC2 := Sum(data2[gene_index_nr, lookahead_nr, codon_nr)
+        codon_nr = 1 .. codon_count
+	
+	for each codon_nr in range 1 .. codon_count
+	
+		let normalised_count1 = data1[gene_index_nr, lookahead_nr, codon_nr) / GC1
+		let normalised_count2 = data2[gene_index_nr, lookahead_nr, codon_nr) / GC2
+
+		sum_of_normalised_data1[codon_nr] = sum_of_normalised_data1[codon_nr] + normalised_count1
+		sum_of_normalised_data2[codon_nr] = sum_of_normalised_data2[codon_nr] + normalised_count2
+
+	end for
+
+end for
+
+let shifts be an array of size codon_count
+
+for each codon_nr in range 1 .. codon_count
+	shift[codon_nr] := (sum_of_normalised_data1 - sum_of_normalised_data2) / sum_of_normalised_data2
+end for
+
+
