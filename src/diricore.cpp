@@ -460,6 +460,8 @@ int main(int argc, char *const argv[])
 
 	try
 	{
+		config.set_ignore_unknown(true);
+
 		std::error_code ec;
 		config.parse_config_file("config", "diricore.conf", { std::filesystem::current_path().string(), CONFIG_PATH }, ec);
 		if (ec and ec != mcfp::config_error::config_file_not_found)
