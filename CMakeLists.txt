@@ -8,16 +8,25 @@ set(CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+include(CPM)
 include(FindPkgConfig)
 include(GNUInstallDirs)
 
+CPMAddPackage("gh:HowardHinnant/date@3.0.3")
+CPMAddPackage("https://forge.hekkelman.net/maarten/mcfp.git@1.4.2")
+CPMAddPackage(NAME zeep
+	GIT_REPOSITORY "https://forge.hekkelman.net/maarten/zeep.git"
+	VERSION 6.1.0
+	EXCLUDE_FROM_ALL YES)
+CPMAddPackage("https://forge.hekkelman.net/maarten/gxrio.git@1.0.2")
+CPMAddPackage(NAME libpqxx
+	GIT_REPOSITORY https://github.com/jtv/libpqxx.git
+	GIT_TAG 7.10.1
+	EXCLUDE_FROM_ALL YES)
+
 find_package(bamtools REQUIRED)
-find_package(mcfp 1.4.0 REQUIRED)
 find_package(HDF5 REQUIRED COMPONENTS C CXX)
-find_package(zeep 6.1.0 REQUIRED)
-find_package(Mrc REQUIRED)
-find_package(gxrio REQUIRED)
-find_package(libpqxx 7.7.4 REQUIRED)
+find_package(mrc REQUIRED)
 
 pkg_check_modules(PKG_PQ REQUIRED IMPORTED_TARGET libpq)
 

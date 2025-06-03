@@ -424,8 +424,11 @@ int main(int argc, char *const argv[])
 		mcfp::make_option<std::string>("species", "Species to use (human or mouse)"),
 		mcfp::make_option<std::string>("adapter", "Adapter sequence to use"),
 
-		mcfp::make_option<std::string>("reference-human", "Reference genome to use"),
-		mcfp::make_option<std::string>("transcripts-human", "Transcripts file to use"),
+		mcfp::make_hidden_option<std::string>("reference-human", "Reference genome to use"),
+		mcfp::make_hidden_option<std::string>("transcripts-human", "Transcripts file to use"),
+
+		mcfp::make_hidden_option<std::string>("reference-mouse", "Reference genome to use"),
+		mcfp::make_hidden_option<std::string>("transcripts-mouse", "Transcripts file to use"),
 
 		mcfp::make_option<int>("frame-filter,f", 0, "Frame filter"),
 		mcfp::make_option<float>("min-qual,a", 0.f, "Minimal read quality"),
