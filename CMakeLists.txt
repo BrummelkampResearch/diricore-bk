@@ -12,6 +12,8 @@ include(CPM)
 include(FindPkgConfig)
 include(GNUInstallDirs)
 
+find_package(nlohmann_json REQUIRED)
+
 CPMAddPackage("gh:HowardHinnant/date@3.0.3")
 CPMAddPackage("https://forge.hekkelman.net/maarten/mcfp.git@1.4.2")
 CPMAddPackage(NAME zeep
@@ -50,7 +52,7 @@ add_executable(diricore
 	${PROJECT_SOURCE_DIR}/src/subseq-analysis.cpp)
 
 target_include_directories(diricore PRIVATE ${bamtools_INCLUDE_DIR})
-target_link_libraries(diricore bamtools hdf5::hdf5 hdf5::hdf5_cpp mcfp::mcfp zeep::zeep gxrio::gxrio)
+target_link_libraries(diricore bamtools hdf5::hdf5 hdf5::hdf5_cpp mcfp::mcfp zeep::zeep gxrio::gxrio nlohmann_json::nlohmann_json)
 
 mrc_target_resources(diricore ${CMAKE_SOURCE_DIR}/scripts)
 
