@@ -13,7 +13,6 @@ module.exports = (env) => {
 		entry: {
 			index: path.resolve(SCRIPTS, "index.js"),
 			project: path.resolve(SCRIPTS, "project.js"),
-			sortable: path.resolve(SCRIPTS, "sortable.js"),
 			statistics: path.resolve(SCRIPTS, "statistics.js"),
 			style: path.resolve(SCRIPTS, "style.scss")
 		},
