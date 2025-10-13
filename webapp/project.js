@@ -367,7 +367,7 @@ export class Plot {
 			td[4].textContent = fmt(sz.zscore);
 			// return [clone, sz.zscore];
 			return [clone, CODONS[shift.x].order]
-		}).sort((a, b) => Math.abs(a[1]) < Math.abs(b[1]))
+		}).sort((a, b) => Math.abs(a[1]) > Math.abs(b[1]))
 			.map(a => a[0]);
 
 		tbody.replaceChildren(...rows);
