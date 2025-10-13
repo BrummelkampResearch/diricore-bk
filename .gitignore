@@ -11,3 +11,4 @@ docroot/css
 docroot/fonts/
 docroot/scripts/
 diricore.conf
+.cache/
