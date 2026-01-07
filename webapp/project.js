@@ -188,12 +188,12 @@ export class Plot {
 		})
 
 		saveBtn.addEventListener('click', () => {
+			const v0 = Number.parseFloat(lowerLimit.value);
 			const v1 = Number.parseFloat(upperLimit.value);
-			const v2 = Number.parseFloat(lowerLimit.value);
 
-			if (v1 !== Number.NaN && v2 !== Number.NaN && v1 > 0 && v2 < 0) {
-				this.yDomain[0] = v1;
-				this.yDomain[1] = v2;
+			if (v1 !== Number.NaN && v0 !== Number.NaN && v1 > 0 && v0 < 0) {
+				this.yDomain[1] = v1;
+				this.yDomain[0] = v0;
 
 				dialog.hide();
 				this.update();
