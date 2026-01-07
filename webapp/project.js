@@ -25,6 +25,7 @@
  */
 
 import * as d3 from "d3";
+import { Modal } from "bootstrap";
 
 const CODONS = {
 	AAA: { order: 35, aa: 'K' },
@@ -96,6 +97,8 @@ const CODONS = {
 export class Plot {
 	constructor(svg) {
 		this.svg = d3.select(svg);
+
+		this.yDomain = [ undefined, undefined ];
 
 		// const plotContainerNode = this.svg.node();
 		const bBoxWidth = 1024; //plotContainerNode.clientWidth;
@@ -171,6 +174,39 @@ export class Plot {
 			link.click();
 			document.body.removeChild(link);
 		});
+
+		const optionsBtn = document.getElementById("options-btn");
+		const dialogDiv = document.getElementById("optionDialog")
+		const dialog = new Modal(dialogDiv)
+
+		const upperLimit = document.getElementById("upper-limit");
+		const lowerLimit = document.getElementById("lower-limit");
+		const saveBtn = document.getElementById("save-btn")
+
+		dialogDiv.addEventListener('shown.bs.modal', () => {
+			upperLimit.focus()
+		})
+
+		saveBtn.addEventListener('click', () => {
+			const v1 = Number.parseFloat(upperLimit.value);
+			const v2 = Number.parseFloat(lowerLimit.value);
+
+			if (v1 !== Number.NaN && v2 !== Number.NaN && v1 > 0 && v2 < 0) {
+				this.yDomain[0] = v1;
+				this.yDomain[1] = v2;
+
+				dialog.hide();
+				this.update();
+			}
+			else {
+				this.yDomain[0] = undefined;
+				this.yDomain[1] = undefined;
+
+				alert("Invalid values for limits, upper limit should be > 0 and lower limit < 0")
+			}
+		})
+
+		optionsBtn.addEventListener('click', () => dialog.show())
 	}
 
 	set minReads(value) {
@@ -277,11 +313,14 @@ export class Plot {
 			.attr("dy", ".15em")
 			.attr("transform", "rotate(-65)");;
 
-		const domain = [d3.min(data.shifts) - 0.25, d3.max(data.shifts) + 0.25];
-		if (domain[0] > -2)
-			domain[0] = -2;
-		if (domain[1] < 2)
-			domain[1] = 2;
+		const domain = [ this.yDomain[0], this.yDomain[1] ];
+		const d = d3.extent(data.shifts)
+
+		if (domain[0] === undefined)
+			domain[0] = Math.min(d[0] - 0.25, -2)
+
+		if (domain[1] === undefined)
+			domain[1] = Math.max(d[1] + 0.25, 2)
 
 		const y = d3.scaleLinear()
 			.domain(domain).nice()

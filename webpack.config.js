@@ -49,7 +49,18 @@ module.exports = (env) => {
 						MiniCssExtractPlugin.loader,
 						"css-loader",
 						"postcss-loader",
-						"sass-loader"
+						{
+							loader: "sass-loader",
+							options: {
+								sassOptions: {
+									silenceDeprecations: [
+										"color-functions",
+										"global-builtin",
+										"import",
+									]
+								}
+							}
+						}
 					]
 				},
 
