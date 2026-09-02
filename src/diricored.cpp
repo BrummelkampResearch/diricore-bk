@@ -27,11 +27,10 @@
 #include <mcfp/mcfp.hpp>
 
 #include <zeep/crypto.hpp>
+#include <zeep/el/serializer.hpp>
 #include <zeep/http/daemon.hpp>
 #include <zeep/http/html-controller.hpp>
 #include <zeep/http/login-controller.hpp>
-#include <zeep/http/rest-controller.hpp>
-#include <zeep/json/serializer.hpp>
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -48,6 +47,7 @@
 #include <mutex>
 #include <queue>
 #include <thread>
+#include <zeep/http/status.hpp>
 
 namespace fs = std::filesystem;
 
@@ -67,7 +67,7 @@ struct Project
 
 // --------------------------------------------------------------------
 
-class diricore_web_controller : public zeep::http::html_controller
+class diricore_web_controller : public zeep::http::html_controller_v1
 {
   public:
 	diricore_web_controller()
@@ -86,12 +86,12 @@ class diricore_web_controller : public zeep::http::html_controller
 
 		map_get("project/{project_id}/datasets", &diricore_web_controller::get_datasets, "project_id");
 
-		mount("{css,scripts,fonts}/**", &diricore_web_controller::handle_file);
+		map_get_file("{css,scripts,fonts}/**");
 	}
 
 	void init_scope(zeep::http::scope &scope)
 	{
-		using json = zeep::json::element;
+		using json = zeep::el::object;
 
 		std::vector<Project> projects;
 
@@ -107,9 +107,7 @@ class diricore_web_controller : public zeep::http::html_controller
 			projects.emplace_back(pi->path().filename().string());
 		}
 
-		json j_projects;
-		to_element(j_projects, projects);
-		scope.put("projects", j_projects);
+		scope.put("projects", zeep::el::to_object(projects));
 	}
 
 	zeep::http::reply index(const zeep::http::scope &scope);
@@ -135,7 +133,7 @@ zeep::http::reply diricore_web_controller::index(const zeep::http::scope &scope)
 
 zeep::http::reply diricore_web_controller::get_datasets(const zeep::http::scope &scope, const std::string &project_id)
 {
-	using json = zeep::json::element;
+	using json = zeep::el::object;
 
 	auto dir = m_diricore_dir / project_id;
 	json l;
@@ -165,8 +163,7 @@ zeep::http::reply diricore_web_controller::get_statistics(const zeep::http::scop
 		if (not in.is_open())
 			throw std::runtime_error("Could not open manifest file for project " + *id);
 
-		zeep::json::element e;
-		zeep::json::parse_json(in, e);
+		zeep::el::object e = zeep::el::object::parse_JSON(in);
 
 		sub.put("project_id", *id);
 		sub.put("project", e);
@@ -180,15 +177,14 @@ zeep::http::reply diricore_web_controller::subsequencedata(const zeep::http::sco
 	const std::string &control_project_id, const std::string &control_dataset_id,
 	int min_reads, int lookahead)
 {
-	zeep::json::element data;
+
 	auto sssd = load_subsequence_shift_data(
 		m_diricore_dir / experiment_project_id, experiment_dataset_id,
 		m_diricore_dir / control_project_id, control_dataset_id,
 		min_reads, lookahead);
-	to_element(data, sssd);
 
-	zeep::http::reply result{ zeep::http::ok };
-	result.set_content(data);
+	zeep::http::reply result{ zeep::http::status_type::ok };
+	result.set_content(zeep::el::to_object(sssd));
 	return result;
 }
 
@@ -327,7 +323,7 @@ Command should be either:
 			s->add_controller(new zeep::http::login_controller());
 
 			if (config.has("context"))
-				s->set_context_name(config.get("context"));
+				s->set_context_path(config.get("context"));
 
 			s->add_controller(new user_service_html_controller());
 

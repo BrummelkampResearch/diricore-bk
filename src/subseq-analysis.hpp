@@ -31,7 +31,7 @@
 #include <optional>
 #include <vector>
 
-#include <zeep/nvp.hpp>
+#include <zeep/el/serializer.hpp>
 
 void run_subsequence_analysis(const std::filesystem::path &project,
 	 const std::filesystem::path &transcripts, std::optional<int> frame_filter,

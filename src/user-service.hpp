@@ -27,9 +27,8 @@
 #pragma once
 
 #include <zeep/http/html-controller.hpp>
-#include <zeep/http/rest-controller.hpp>
 #include <zeep/http/security.hpp>
-#include <zeep/nvp.hpp>
+#include <zeep/el/serializer.hpp>
 
 // --------------------------------------------------------------------
 
@@ -160,7 +159,7 @@ class user_service : public zeep::http::user_service
 
 // --------------------------------------------------------------------
 
-class user_service_html_controller : public zeep::http::html_controller
+class user_service_html_controller : public zeep::http::html_controller_v1
 {
   public:
 	user_service_html_controller();
@@ -170,7 +169,7 @@ class user_service_html_controller : public zeep::http::html_controller
 
 // --------------------------------------------------------------------
 
-class user_admin_html_controller : public zeep::http::html_controller
+class user_admin_html_controller : public zeep::http::html_controller_v1
 {
   public:
 	user_admin_html_controller();
@@ -181,7 +180,7 @@ class user_admin_html_controller : public zeep::http::html_controller
 
 // --------------------------------------------------------------------
 
-class user_admin_rest_controller : public zeep::http::rest_controller
+class user_admin_rest_controller : public zeep::http::controller
 {
   public:
 	user_admin_rest_controller();

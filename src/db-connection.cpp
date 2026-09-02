@@ -27,6 +27,7 @@
 #include "db-connection.hpp"
 
 #include <iostream>
+#include <zeep/http/status.hpp>
 
 // --------------------------------------------------------------------
 
@@ -73,7 +74,7 @@ void db_connection::reset()
 
 // --------------------------------------------------------------------
 
-bool db_error_handler::create_error_reply(const zeep::http::request& req, std::exception_ptr eptr, zeep::http::reply& reply)
+bool db_error_handler::create_error_reply(const zeep::http::request& req, const std::exception_ptr &eptr, zeep::http::reply& reply)
 {
 	bool handled = false;
 
@@ -86,7 +87,7 @@ bool db_error_handler::create_error_reply(const zeep::http::request& req, std::e
 		std::cerr << ex.what() << '\n';
 		db_connection::instance().reset();
 
-		zeep::http::error_handler::create_error_reply(req, zeep::http::unauthorized, "Error processing request, please try again", reply);
+		zeep::http::error_handler::create_error_reply(req, zeep::http::status_type::unauthorized, "Error processing request, please try again", reply);
 		handled = true;
 	}
 	catch (...)

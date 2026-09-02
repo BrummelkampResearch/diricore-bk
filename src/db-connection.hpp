@@ -26,7 +26,6 @@
 
 #pragma once
 
-#include <mutex>
 
 #include <zeep/http/error-handler.hpp>
 
@@ -79,6 +78,6 @@ class db_error_handler : public zeep::http::error_handler
 {
   public:
 
-	virtual bool create_error_reply(const zeep::http::request& req, std::exception_ptr eptr, zeep::http::reply& reply);
+	bool create_error_reply(const zeep::http::request& req, const std::exception_ptr &eptr, zeep::http::reply& reply) override;
 };
 
