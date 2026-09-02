@@ -21,9 +21,9 @@ CPMFindPackage(NAME zeep
 	VERSION 8.4.0
 	EXCLUDE_FROM_ALL YES)
 CPMAddPackage("https://forge.hekkelman.net/maarten/gxrio.git@1.0.2")
-CPMAddPackage(NAME libpqxx
+CPMFindPackage(NAME libpqxx
 	GIT_REPOSITORY https://github.com/jtv/libpqxx.git
-	GIT_TAG 7.10.1
+	VERSION 7.10.0
 	EXCLUDE_FROM_ALL YES)
 
 find_package(bamtools REQUIRED)

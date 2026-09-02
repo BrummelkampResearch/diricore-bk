@@ -27,7 +27,13 @@
 import { Plot } from "./project.js";
 
 async function updateProject(plot, projectList) {
-	const data = await fetch(`project/${projectList.value}/datasets`);
+	const data = await fetch(`project/${projectList.value}/datasets`,
+		{
+			headers: {
+				"X-CSRF-Token": _csrf
+			}
+		}
+	);
 	const datasets = await data.json();
 
 	const options = [];

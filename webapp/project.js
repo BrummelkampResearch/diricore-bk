@@ -98,7 +98,7 @@ export class Plot {
 	constructor(svg) {
 		this.svg = d3.select(svg);
 
-		this.yDomain = [ undefined, undefined ];
+		this.yDomain = [undefined, undefined];
 
 		// const plotContainerNode = this.svg.node();
 		const bBoxWidth = 1024; //plotContainerNode.clientWidth;
@@ -268,6 +268,9 @@ export class Plot {
 
 		const data = await fetch('subsequencedata', {
 			method: "POST",
+			headers: {
+				"X-CSRF-Token": _csrf
+			},
 			body: fd
 		}).then(r => {
 			if (r.ok)
@@ -313,7 +316,7 @@ export class Plot {
 			.attr("dy", ".15em")
 			.attr("transform", "rotate(-65)");;
 
-		const domain = [ this.yDomain[0], this.yDomain[1] ];
+		const domain = [this.yDomain[0], this.yDomain[1]];
 		const d = d3.extent(data.shifts)
 
 		if (domain[0] === undefined)

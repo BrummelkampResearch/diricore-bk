@@ -479,8 +479,8 @@ int main(int argc, char *const argv[])
 		std::vector<fs::path> fastq_files;
 		for (auto i = fs::directory_iterator(config.operands().back()); i != fs::directory_iterator(); ++i)
 		{
-			if (not i->is_regular_file())
-				continue;
+//			if (not i->is_regular_file() or i->is_symlink())
+//				continue;
 
 			if (not i->path().filename().string().ends_with(".fastq.gz"))
 				continue;
