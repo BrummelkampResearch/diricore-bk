@@ -102,3 +102,14 @@ install(TARGETS diricored DESTINATION ${CMAKE_INSTALL_SBINDIR})
 configure_file(diricore.service.in ${CMAKE_CURRENT_BINARY_DIR}/diricore.service @ONLY)
 
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/diricore.service" DESTINATION "/etc/systemd/system")
+
+# --------------------------------------------------------------------
+
+enable_testing()
+
+add_executable(diricore-test
+	${PROJECT_SOURCE_DIR}/tests/transcript-test.cpp)
+
+target_include_directories(diricore-test PRIVATE ${PROJECT_SOURCE_DIR}/src)
+
+add_test(NAME transcript COMMAND diricore-test)
