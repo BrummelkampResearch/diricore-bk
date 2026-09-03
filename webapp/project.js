@@ -191,7 +191,7 @@ export class Plot {
 			const v0 = Number.parseFloat(lowerLimit.value);
 			const v1 = Number.parseFloat(upperLimit.value);
 
-			if (v1 !== Number.NaN && v0 !== Number.NaN && v1 > 0 && v0 < 0) {
+			if (!Number.isNaN(v1) && !Number.isNaN(v0) && v1 > 0 && v0 < 0) {
 				this.yDomain[1] = v1;
 				this.yDomain[0] = v0;
 
@@ -374,8 +374,6 @@ export class Plot {
 	}
 
 	calculateJackknifeScores(shifts) {
-		console.log(shifts);
-
 		const data = shifts.map(shift => shift.y);
 		const N = data.length;
 
@@ -407,9 +405,8 @@ export class Plot {
 			td[2].textContent = fmt(sz.avg);
 			td[3].textContent = fmt(sz.sd);
 			td[4].textContent = fmt(sz.zscore);
-			// return [clone, sz.zscore];
-			return [clone, CODONS[shift.x].order]
-		}).sort((a, b) => Math.abs(a[1]) > Math.abs(b[1]))
+			return [clone, sz.zscore]
+		}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
 			.map(a => a[0]);
 
 		tbody.replaceChildren(...rows);
