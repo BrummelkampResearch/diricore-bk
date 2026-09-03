@@ -239,6 +239,11 @@ int main(int argc, char *const argv[])
 		return 0;
 	}
 
+	if (not config.operands().empty() and config.operands().front() == "passwd")
+		return passwd_main(argc - 1, argv + 1);
+
+	// --------------------------------------------------------------------
+
 	if (config.operands().size() != 1 or config.has("help"))
 	{
 		std::cout << config << "\n"
@@ -299,10 +304,7 @@ Command should be either:
 	if (config.has("secret"))
 		secret = config.get("secret");
 	else
-	{
 		secret = zeep::encode_base64(zeep::random_hash());
-		std::cerr << "starting with created secret " << secret << '\n';
-	}
 
 	// --------------------------------------------------------------------
 

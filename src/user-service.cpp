@@ -25,17 +25,13 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include <random>
-
-#include <zeep/crypto.hpp>
-
-// #include <mailio/message.hpp>
-// #include <mailio/smtp.hpp>
-
-#include "db-connection.hpp"
 #include "user-service.hpp"
-
+#include "config.hpp"
+#include "db-connection.hpp"
 #include <iostream>
+#include <mcfp/mcfp.hpp>
+#include <random>
+#include <zeep/crypto.hpp>
 #include <zeep/el/serializer.hpp>
 
 // --------------------------------------------------------------------
@@ -983,31 +979,48 @@ void user_admin_rest_controller::delete_group(uint32_t id)
 	user_service::instance().delete_group(id);
 }
 
-#if 0
 // --------------------------------------------------------------------
 
 int passwd_main(int argc, char *const argv[])
 {
-	load_and_init_config(
-		R"(usage: screen-analyzer passwd [options] <username>)",
+	int result = 0;
+
+	auto &config = mcfp::config::instance();
+
+	config.set_ignore_unknown(true);
+
+	config.init(R"(usage: diricored passwd [options] <username>)",
+		mcfp::make_option("help,h", "Display help message"),
+		mcfp::make_option("verbose,v", "Verbose output"),
+		mcfp::make_option("config", "Specify a config file"),
 		mcfp::make_option<std::string>("db-host", "Database host"),
 		mcfp::make_option<std::string>("db-port", "Database port"),
 		mcfp::make_option<std::string>("db-dbname", "Database name"),
 		mcfp::make_option<std::string>("db-user", "Database user name"),
-		mcfp::make_option<std::string>("db-password", "Database password"),
-		mcfp::make_option<std::string>("smtp-server", "SMTP server address for sending out new passwords"),
-		mcfp::make_option<uint16_t>("smtp-port", "SMTP server port for sending out new passwords"),
-		mcfp::make_option<std::string>("smtp-user", "SMTP server user name for sending out new passwords"),
-		mcfp::make_option<std::string>("smtp-password", "SMTP server password name for sending out new passwords"));
+		mcfp::make_option<std::string>("db-password", "Database password"));
 
-	auto &config = mcfp::config::instance();
-	parse_argv(argc, argv, config);
-
-	if (config.operands().size() != 1)
+	std::error_code ec;
+	config.parse(argc, argv, ec);
+	if (ec)
 	{
-		std::cerr << "Missing argument (username)\n"
-				  << config;
-		exit(1);
+		std::cerr << "Error parsing arguments: " << ec.message() << "\n";
+		return 1;
+	}
+
+	if (config.operands().size() != 1 or config.has("help"))
+	{
+		std::cout << config << "\n";
+
+		return config.has("help") ? 0 : 1;
+	}
+
+	config.set_ignore_unknown(true);
+
+	config.parse_config_file("config", "diricore.conf", { std::filesystem::current_path().string(), CONFIG_PATH }, ec);
+	if (ec)
+	{
+		std::cerr << "Error parsing config file: " << ec.message() << " at option " << std::quoted(config.get_last_option()) << "\n";
+		return 1;
 	}
 
 	// --------------------------------------------------------------------
@@ -1028,18 +1041,7 @@ int passwd_main(int argc, char *const argv[])
 	}
 
 	db_connection::init(zeep::join(vConn, " "));
-
-	// --------------------------------------------------------------------
-
-	std::string smtpServer = config.get("smtp-server");
-	uint16_t smtpPort = config.get<uint16_t>("smtp-port");
-	std::string smtpUser, smtpPassword;
-	if (config.count("smtp-user"))
-		smtpUser = config.get("smtp-user");
-	if (config.count("smtp-password"))
-		smtpPassword = config.get("smtp-password");
-
-	user_service::init(smtpServer, smtpPort, smtpUser, smtpPassword);
+	user_service::init();
 
 	auto &user_service = user_service::instance();
 
@@ -1076,4 +1078,3 @@ int passwd_main(int argc, char *const argv[])
 
 	return 0;
 }
-#endif
