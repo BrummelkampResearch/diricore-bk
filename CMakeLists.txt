@@ -15,12 +15,12 @@ include(GNUInstallDirs)
 find_package(nlohmann_json REQUIRED)
 
 CPMAddPackage("gh:HowardHinnant/date@3.0.3")
-CPMAddPackage("https://forge.hekkelman.net/maarten/mcfp.git@1.4.2")
+CPMAddPackage("https://codeberg.org/mlhekkelman/mcfp.git@1.4.2")
 CPMFindPackage(NAME zeep
-	GIT_REPOSITORY "https://forge.hekkelman.net/maarten/zeep.git"
+	GIT_REPOSITORY "https://codeberg.org/mlhekkelman/zeep.git"
 	VERSION 8.4.0
 	EXCLUDE_FROM_ALL YES)
-CPMAddPackage("https://forge.hekkelman.net/maarten/gxrio.git@1.0.2")
+CPMAddPackage("https://codeberg.org/mlhekkelman/gxrio.git@1.0.2")
 CPMFindPackage(NAME libpqxx
 	GIT_REPOSITORY https://github.com/jtv/libpqxx.git
 	VERSION 7.10.0
