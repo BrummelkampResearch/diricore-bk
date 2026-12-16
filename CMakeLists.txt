@@ -34,7 +34,7 @@ pkg_check_modules(PKG_PQ REQUIRED IMPORTED_TARGET libpq)
 
 set(CONFIG_PATH "${CMAKE_INSTALL_FULL_SYSCONFDIR}")
 set(DIRICORED_EXE "${CMAKE_INSTALL_FULL_SBINDIR}/diricored")
-set(DIRICORED_PID "/var/run/diricore")
+set(DIRICORED_PID "/var/run/diricore/diricore.pid")
 
 configure_file(${PROJECT_SOURCE_DIR}/src/config.hpp.in
 	${PROJECT_SOURCE_DIR}/src/config.hpp @ONLY)

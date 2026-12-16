@@ -31,22 +31,19 @@
 #include <zeep/http/daemon.hpp>
 #include <zeep/http/html-controller.hpp>
 #include <zeep/http/login-controller.hpp>
+#include <zeep/http/controller.hpp>
+#include <zeep/el/object.hpp>
 
 #include <archive.h>
 #include <archive_entry.h>
 
 #include "config.hpp"
 #include "db-connection.hpp"
-#include "mrsrc.hpp"
 #include "revision.hpp"
 #include "subseq-analysis.hpp"
 #include "user-service.hpp"
 
-#include <condition_variable>
 #include <iostream>
-#include <mutex>
-#include <queue>
-#include <thread>
 #include <zeep/http/status.hpp>
 
 namespace fs = std::filesystem;
@@ -67,7 +64,7 @@ struct Project
 
 // --------------------------------------------------------------------
 
-class diricore_web_controller : public zeep::http::html_controller_v1
+class diricore_web_controller : public zeep::http::html_controller
 {
   public:
 	diricore_web_controller()
@@ -177,13 +174,12 @@ zeep::http::reply diricore_web_controller::subsequencedata(const zeep::http::sco
 	const std::string &control_project_id, const std::string &control_dataset_id,
 	int min_reads, int lookahead)
 {
-
 	auto sssd = load_subsequence_shift_data(
 		m_diricore_dir / experiment_project_id, experiment_dataset_id,
 		m_diricore_dir / control_project_id, control_dataset_id,
 		min_reads, lookahead);
 
-	zeep::http::reply result{ zeep::http::status_type::ok };
+	zeep::http::reply result{ zeep::http::ok };
 	result.set_content(zeep::el::to_object(sssd));
 	return result;
 }
@@ -239,8 +235,8 @@ int main(int argc, char *const argv[])
 		return 0;
 	}
 
-	if (not config.operands().empty() and config.operands().front() == "passwd")
-		return passwd_main(argc - 1, argv + 1);
+	// if (not config.operands().empty() and config.operands().front() == "passwd")
+	// 	return passwd_main(argc - 1, argv + 1);
 
 	// --------------------------------------------------------------------
 
@@ -290,7 +286,7 @@ Command should be either:
 	// Try db connection
 	try
 	{
-		pqxx::work t(db_connection::instance().get_connection());
+		pqxx::transaction t(db_connection::instance().get_connection());
 	}
 	catch (const std::exception &e)
 	{
@@ -312,7 +308,7 @@ Command should be either:
 		{
 			auto sc = new zeep::http::security_context(secret, user_service::instance());
 			sc->add_rule("/{css,scripts,fonts}/**", {});
-			sc->add_rule("/{login,logout}", {});
+			sc->add_rule("/login", {});
 			sc->add_rule("/", {"USER"});
 
 			sc->set_validate_csrf(true);
@@ -325,9 +321,9 @@ Command should be either:
 			s->add_controller(new zeep::http::login_controller());
 
 			if (config.has("context"))
-				s->set_context_path(config.get("context"));
+				s->set_context(config.get("context"));
 
-			s->add_controller(new user_service_html_controller());
+			// s->add_controller(new user_service_html_controller());
 
 #ifndef NDEBUG
 			s->set_template_processor(new zeep::http::file_based_html_template_processor("docroot"));

@@ -27,6 +27,7 @@
 #pragma once
 
 #include <zeep/http/html-controller.hpp>
+#include <zeep/http/controller.hpp>
 #include <zeep/http/security.hpp>
 #include <zeep/el/serializer.hpp>
 
@@ -96,7 +97,7 @@ class user_service : public zeep::http::user_service
 	static user_service &instance();
 
 	/// Validate the authorization, returns the validated user. Throws unauthorized_exception in case of failure
-	virtual zeep::http::user_details load_user(const std::string &username) const;
+	virtual std::optional<zeep::http::user_details> load_user(const std::string &username) const;
 
 	// create a password hash
 	static std::string create_password_hash(const std::string &password);
@@ -157,44 +158,45 @@ class user_service : public zeep::http::user_service
 	static std::unique_ptr<user_service> s_instance;
 };
 
-// --------------------------------------------------------------------
+// // --------------------------------------------------------------------
 
-class user_service_html_controller : public zeep::http::html_controller_v1
-{
-  public:
-	user_service_html_controller();
+// class user_service_controller : public zeep::http::html_controller
+// {
+//   public:
+// 	user_service_controller();
 
-	void handle_reset_password(const zeep::http::request &request, const zeep::http::scope &scope, zeep::http::reply &reply);
-};
+// 	zeep::http::reply handle_get_reset_password(const zeep::http::scope &scope);
+// 	zeep::http::reply handle_post_reset_password(const zeep::http::scope &scope, std::string email);
+// };
 
-// --------------------------------------------------------------------
+// // --------------------------------------------------------------------
 
-class user_admin_html_controller : public zeep::http::html_controller_v1
-{
-  public:
-	user_admin_html_controller();
+// class user_admin_html_controller : public zeep::http::html_controller
+// {
+//   public:
+// 	user_admin_html_controller();
 
-	void handle_user_admin(const zeep::http::request &request, const zeep::http::scope &scope, zeep::http::reply &reply);
-	void handle_group_admin(const zeep::http::request &request, const zeep::http::scope &scope, zeep::http::reply &reply);
-};
+// 	void handle_user_admin(const zeep::http::request &request, const zeep::http::scope &scope, zeep::http::reply &reply);
+// 	void handle_group_admin(const zeep::http::request &request, const zeep::http::scope &scope, zeep::http::reply &reply);
+// };
 
-// --------------------------------------------------------------------
+// // --------------------------------------------------------------------
 
-class user_admin_rest_controller : public zeep::http::controller
-{
-  public:
-	user_admin_rest_controller();
+// class user_admin_rest_controller : public zeep::http::controller
+// {
+//   public:
+// 	user_admin_rest_controller();
 
-	uint32_t create_user(const user &user);
-	user retrieve_user(uint32_t id);
-	void update_user(uint32_t id, const user &user);
-	void delete_user(uint32_t id);
+// 	uint32_t create_user(const user &user);
+// 	user retrieve_user(uint32_t id);
+// 	void update_user(uint32_t id, const user &user);
+// 	void delete_user(uint32_t id);
 
-	uint32_t create_group(const group &group);
-	group retrieve_group(uint32_t id);
-	void update_group(uint32_t id, const group &group);
-	void delete_group(uint32_t id);
-};
+// 	uint32_t create_group(const group &group);
+// 	group retrieve_group(uint32_t id);
+// 	void update_group(uint32_t id, const group &group);
+// 	void delete_group(uint32_t id);
+// };
 
 // --------------------------------------------------------------------
 

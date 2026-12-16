@@ -164,13 +164,12 @@ void user_service::init(const std::string &smtp_server, uint16_t smtp_port,
 
 user_service &user_service::instance() { return *s_instance; }
 
-zeep::http::user_details
-user_service::load_user(const std::string &username) const
+std::optional<zeep::http::user_details> user_service::load_user(const std::string &username) const
 {
-	zeep::http::user_details result;
-
 	try
 	{
+		zeep::http::user_details result;
+	
 		pqxx::transaction tx(db_connection::instance());
 
 		auto r = tx.exec("SELECT password, admin "
@@ -185,15 +184,16 @@ user_service::load_user(const std::string &username) const
 		result.roles.insert("USER");
 		if (r.at("admin").as<bool>())
 			result.roles.insert("ADMIN");
+
+		return result;
 	}
 	catch (const pqxx::unexpected_rows &ex)
 	{
 		std::clog << "Error loading user " << std::quoted(username) << ": "
 				  << ex.what() << '\n';
-		throw unknown_user();
-	}
 
-	return result;
+	  return std::nullopt;
+	}
 }
 
 std::string user_service::create_password_hash(const std::string &password)
@@ -850,231 +850,232 @@ void user_service::send_new_password_for(const std::string &email)
 
 // --------------------------------------------------------------------
 
-user_service_html_controller::user_service_html_controller()
-{
-	mount("reset-password", &user_service_html_controller::handle_reset_password);
-}
+// user_service_html_controller::user_service_html_controller()
+// {
+// 	mount("reset-password", &user_service_html_controller::handle_reset_password);
+// }
 
-void user_service_html_controller::handle_reset_password(
-	const zeep::http::request &request, const zeep::http::scope &scope,
-	zeep::http::reply &reply)
-{
-	if (request.get_method() == "GET")
-		get_template_processor().create_reply_from_template("reset-password", scope,
-			reply);
-	else
-	{
-		try
-		{
-			auto email = request.get_parameter("email");
+// void user_service_html_controller::handle_reset_password(
+// 	const zeep::http::request &request, const zeep::http::scope &scope,
+// 	zeep::http::reply &reply)
+// {
+// 	if (request.get_method() == "GET")
+// 		get_template_processor().create_reply_from_template("reset-password", scope,
+// 			reply);
+// 	else
+// 	{
+// 		try
+// 		{
+// 			auto email = request.get_parameter("email");
 
-			user_service::instance().send_new_password_for(*email);
-		}
-		catch (const std::exception &ex)
-		{
-			std::cerr << ex.what() << '\n';
-		}
+// 			user_service::instance().send_new_password_for(email);
+// 		}
+// 		catch (const std::exception &ex)
+// 		{
+// 			std::cerr << ex.what() << '\n';
+// 		}
 
-		reply = zeep::http::reply::redirect("login");
-	}
-}
+// 		reply = zeep::http::reply::redirect("login");
+// 	}
+// }
 
-// --------------------------------------------------------------------
+// // --------------------------------------------------------------------
 
-user_admin_html_controller::user_admin_html_controller()
-	: zeep::http::html_controller_v1("/admin")
-{
-	mount("users", &user_admin_html_controller::handle_user_admin);
-	mount("groups", &user_admin_html_controller::handle_group_admin);
-}
+// user_admin_html_controller::user_admin_html_controller()
+// 	: zeep::http::html_controller("/admin")
+// {
+// 	mount("users", &user_admin_html_controller::handle_user_admin);
+// 	mount("groups", &user_admin_html_controller::handle_group_admin);
+// }
 
-void user_admin_html_controller::handle_user_admin(
-	const zeep::http::request &request, const zeep::http::scope &scope,
-	zeep::http::reply &reply)
-{
-	zeep::http::scope sub(scope);
+// void user_admin_html_controller::handle_user_admin(
+// 	const zeep::http::request &request, const zeep::http::scope &scope,
+// 	zeep::http::reply &reply)
+// {
+// 	zeep::http::scope sub(scope);
 
-	auto users = user_service::instance().get_all_users();
-	sub.put("users", zeep::el::to_object(users));
+// 	zeep::json::element users;
+// 	auto u = user_service::instance().get_all_users();
+// 	to_element(users, u);
+// 	sub.put("users", users);
 
-	get_template_processor().create_reply_from_template("admin-users.html", sub,
-		reply);
-}
+// 	get_template_processor().create_reply_from_template("admin-users.html", sub,
+// 		reply);
+// }
 
-void user_admin_html_controller::handle_group_admin(
-	const zeep::http::request &request, const zeep::http::scope &scope,
-	zeep::http::reply &reply)
-{
-	zeep::http::scope sub(scope);
+// void user_admin_html_controller::handle_group_admin(
+// 	const zeep::http::request &request, const zeep::http::scope &scope,
+// 	zeep::http::reply &reply)
+// {
+// 	zeep::http::scope sub(scope);
 
-	auto users = user_service::instance().get_all_users();
-	sub.put("users", zeep::el::to_object(users));
+// 	zeep::json::element users;
+// 	auto u = user_service::instance().get_all_users();
+// 	to_element(users, u);
+// 	sub.put("users", users);
 
-	auto groups = user_service::instance().get_all_groups();
-	sub.put("groups", zeep::el::to_object(groups));
+// 	zeep::json::element groups;
+// 	auto g = user_service::instance().get_all_groups();
+// 	to_element(groups, g);
+// 	sub.put("groups", groups);
 
-	get_template_processor().create_reply_from_template("admin-groups.html", sub,
-		reply);
-}
+// 	get_template_processor().create_reply_from_template("admin-groups.html", sub,
+// 		reply);
+// }
 
-// --------------------------------------------------------------------
+// // // --------------------------------------------------------------------
 
-user_admin_rest_controller::user_admin_rest_controller()
-	: zeep::http::controller("/admin")
-{
-	map_post_request("user", &user_admin_rest_controller::create_user, "user");
-	map_get_request("user/{id}", &user_admin_rest_controller::retrieve_user,
-		"id");
-	map_put_request("user/{id}", &user_admin_rest_controller::update_user, "id",
-		"user");
-	map_delete_request("user/{id}", &user_admin_rest_controller::delete_user,
-		"id");
+// user_admin_rest_controller::user_admin_rest_controller()
+// 	: zeep::http::rest_controller("/admin")
+// {
+// 	map_post_request("user", &user_admin_rest_controller::create_user, "user");
+// 	map_get_request("user/{id}", &user_admin_rest_controller::retrieve_user,
+// 		"id");
+// 	map_put_request("user/{id}", &user_admin_rest_controller::update_user, "id",
+// 		"user");
+// 	map_delete_request("user/{id}", &user_admin_rest_controller::delete_user,
+// 		"id");
 
-	map_post_request("group", &user_admin_rest_controller::create_group, "group");
-	map_get_request("group/{id}", &user_admin_rest_controller::retrieve_group,
-		"id");
-	map_put_request("group/{id}", &user_admin_rest_controller::update_group, "id",
-		"group");
-	map_delete_request("group/{id}", &user_admin_rest_controller::delete_group,
-		"id");
-}
+// 	map_post_request("group", &user_admin_rest_controller::create_group, "group");
+// 	map_get_request("group/{id}", &user_admin_rest_controller::retrieve_group,
+// 		"id");
+// 	map_put_request("group/{id}", &user_admin_rest_controller::update_group, "id",
+// 		"group");
+// 	map_delete_request("group/{id}", &user_admin_rest_controller::delete_group,
+// 		"id");
+// }
 
-uint32_t user_admin_rest_controller::create_user(const user &user)
-{
-	return user_service::instance().create_user(user);
-}
+// uint32_t user_admin_rest_controller::create_user(const user &user)
+// {
+// 	return user_service::instance().create_user(user);
+// }
 
-user user_admin_rest_controller::retrieve_user(uint32_t id)
-{
-	return user_service::instance().retrieve_user(id);
-}
+// user user_admin_rest_controller::retrieve_user(uint32_t id)
+// {
+// 	return user_service::instance().retrieve_user(id);
+// }
 
-void user_admin_rest_controller::update_user(uint32_t id, const user &user)
-{
-	user_service::instance().update_user(id, user);
-}
+// void user_admin_rest_controller::update_user(uint32_t id, const user &user)
+// {
+// 	user_service::instance().update_user(id, user);
+// }
 
-void user_admin_rest_controller::delete_user(uint32_t id)
-{
-	user_service::instance().delete_user(id);
-}
+// void user_admin_rest_controller::delete_user(uint32_t id)
+// {
+// 	user_service::instance().delete_user(id);
+// }
 
-uint32_t user_admin_rest_controller::create_group(const group &group)
-{
-	return user_service::instance().create_group(group);
-}
+// uint32_t user_admin_rest_controller::create_group(const group &group)
+// {
+// 	return user_service::instance().create_group(group);
+// }
 
-group user_admin_rest_controller::retrieve_group(uint32_t id)
-{
-	return user_service::instance().retrieve_group(id);
-}
+// group user_admin_rest_controller::retrieve_group(uint32_t id)
+// {
+// 	return user_service::instance().retrieve_group(id);
+// }
 
-void user_admin_rest_controller::update_group(uint32_t id, const group &group)
-{
-	user_service::instance().update_group(id, group);
-}
+// void user_admin_rest_controller::update_group(uint32_t id, const group &group)
+// {
+// 	user_service::instance().update_group(id, group);
+// }
 
-void user_admin_rest_controller::delete_group(uint32_t id)
-{
-	user_service::instance().delete_group(id);
-}
+// void user_admin_rest_controller::delete_group(uint32_t id)
+// {
+// 	user_service::instance().delete_group(id);
+// }
 
-// --------------------------------------------------------------------
+// #if 0
+// // --------------------------------------------------------------------
 
-int passwd_main(int argc, char *const argv[])
-{
-	int result = 0;
+// int passwd_main(int argc, char *const argv[])
+// {
+// 	load_and_init_config(
+// 		R"(usage: screen-analyzer passwd [options] <username>)",
+// 		mcfp::make_option<std::string>("db-host", "Database host"),
+// 		mcfp::make_option<std::string>("db-port", "Database port"),
+// 		mcfp::make_option<std::string>("db-dbname", "Database name"),
+// 		mcfp::make_option<std::string>("db-user", "Database user name"),
+// 		mcfp::make_option<std::string>("db-password", "Database password"),
+// 		mcfp::make_option<std::string>("smtp-server", "SMTP server address for sending out new passwords"),
+// 		mcfp::make_option<uint16_t>("smtp-port", "SMTP server port for sending out new passwords"),
+// 		mcfp::make_option<std::string>("smtp-user", "SMTP server user name for sending out new passwords"),
+// 		mcfp::make_option<std::string>("smtp-password", "SMTP server password name for sending out new passwords"));
 
-	auto &config = mcfp::config::instance();
+// 	auto &config = mcfp::config::instance();
+// 	parse_argv(argc, argv, config);
 
-	config.set_ignore_unknown(true);
+// 	if (config.operands().size() != 1)
+// 	{
+// 		std::cerr << "Missing argument (username)\n"
+// 				  << config;
+// 		exit(1);
+// 	}
 
-	config.init(R"(usage: diricored passwd [options] <username>)",
-		mcfp::make_option("help,h", "Display help message"),
-		mcfp::make_option("verbose,v", "Verbose output"),
-		mcfp::make_option("config", "Specify a config file"),
-		mcfp::make_option<std::string>("db-host", "Database host"),
-		mcfp::make_option<std::string>("db-port", "Database port"),
-		mcfp::make_option<std::string>("db-dbname", "Database name"),
-		mcfp::make_option<std::string>("db-user", "Database user name"),
-		mcfp::make_option<std::string>("db-password", "Database password"));
+// // 	// --------------------------------------------------------------------
 
-	std::error_code ec;
-	config.parse(argc, argv, ec);
-	if (ec)
-	{
-		std::cerr << "Error parsing arguments: " << ec.message() << "\n";
-		return 1;
-	}
+// // 	std::string username = config.operands().front();
+// // 	if (not user_service::isValidUsername(username))
+// // 		throw std::runtime_error("Not a valid username");
 
-	if (config.operands().size() != 1 or config.has("help"))
-	{
-		std::cout << config << "\n";
+// // 	// --------------------------------------------------------------------
 
-		return config.has("help") ? 0 : 1;
-	}
+// // 	std::vector<std::string> vConn;
+// // 	for (std::string opt : { "db-host", "db-port", "db-dbname", "db-user", "db-password" })
+// // 	{
+// // 		if (config.count(opt) == 0)
+// // 			continue;
 
-	config.set_ignore_unknown(true);
+// // 		vConn.push_back(opt.substr(3) + "=" + config.get(opt));
+// // 	}
 
-	config.parse_config_file("config", "diricore.conf", { std::filesystem::current_path().string(), CONFIG_PATH }, ec);
-	if (ec)
-	{
-		std::cerr << "Error parsing config file: " << ec.message() << " at option " << std::quoted(config.get_last_option()) << "\n";
-		return 1;
-	}
+// 	db_connection::init(zeep::join(vConn, " "));
 
-	// --------------------------------------------------------------------
+// 	// --------------------------------------------------------------------
 
-	std::string username = config.operands().front();
-	if (not user_service::isValidUsername(username))
-		throw std::runtime_error("Not a valid username");
+// 	std::string smtpServer = config.get("smtp-server");
+// 	uint16_t smtpPort = config.get<uint16_t>("smtp-port");
+// 	std::string smtpUser, smtpPassword;
+// 	if (config.count("smtp-user"))
+// 		smtpUser = config.get("smtp-user");
+// 	if (config.count("smtp-password"))
+// 		smtpPassword = config.get("smtp-password");
 
-	// --------------------------------------------------------------------
+// 	user_service::init(smtpServer, smtpPort, smtpUser, smtpPassword);
 
-	std::vector<std::string> vConn;
-	for (std::string opt : { "db-host", "db-port", "db-dbname", "db-user", "db-password" })
-	{
-		if (config.count(opt) == 0)
-			continue;
+// // 	auto &user_service = user_service::instance();
 
-		vConn.push_back(opt.substr(3) + "=" + config.get(opt));
-	}
+// // 	// --------------------------------------------------------------------
 
-	db_connection::init(zeep::join(vConn, " "));
-	user_service::init();
+// // 	if (user_service.user_exists(username))
+// // 	{
+// // 		auto user = user_service.retrieve_user(username);
+// // 		user.password = askPassword("");
+// // 		user_service.update_user(user.id, user);
+// // 	}
+// // 	else if (zeep::iequals(ask("\nUser unknown, add as new? [y/N]", "n"), "y"))
+// // 	{
+// // 		std::cout << "adding new user\n";
 
-	auto &user_service = user_service::instance();
+// // 		user user{ .username = username };
+// // 		user.firstname = ask("First name of user");
+// // 		user.lastname = ask("Last name of user");
 
-	// --------------------------------------------------------------------
+// // 		while (not user_service::isValidEmail(user.email))
+// // 		{
+// // 			if (not user.email.empty())
+// // 				std::cerr << "Invalid e-mail address\n";
+// // 			user.email = ask("E-mail address");
+// // 		}
 
-	if (user_service.user_exists(username))
-	{
-		auto user = user_service.retrieve_user(username);
-		user.password = askPassword("");
-		user_service.update_user(user.id, user);
-	}
-	else if (zeep::iequals(ask("\nUser unknown, add as new? [y/N]", "n"), "y"))
-	{
-		std::cout << "adding new user\n";
+// // 		user.password = askPassword("");
 
-		user user{ .username = username };
-		user.firstname = ask("First name of user");
-		user.lastname = ask("Last name of user");
+// // 		user.active = zeep::iequals(ask("User is active [Y/n]", "y"), "y");
+// // 		user.admin = zeep::iequals(ask("User is administrator [y/N]", "n"), "y");
 
-		while (not user_service::isValidEmail(user.email))
-		{
-			if (not user.email.empty())
-				std::cerr << "Invalid e-mail address\n";
-			user.email = ask("E-mail address");
-		}
+// // 		user_service.create_user(user);
+// // 	}
 
-		user.password = askPassword("");
-
-		user.active = zeep::iequals(ask("User is active [Y/n]", "y"), "y");
-		user.admin = zeep::iequals(ask("User is administrator [y/N]", "n"), "y");
-
-		user_service.create_user(user);
-	}
-
-	return 0;
-}
+// 	return 0;
+// }
+// #endif

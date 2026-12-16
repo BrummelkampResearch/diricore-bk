@@ -1,6 +1,9 @@
 const { CleanWebpackPlugin } = require('clean-webpack-plugin');
 const path = require('path');
+const glob = require('glob-all');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
+const { PurgeCSSPlugin } = require("purgecss-webpack-plugin");
+var TerserPlugin = require("terser-webpack-plugin");
 
 const SCRIPTS = path.resolve(__dirname, "webapp");
 const DEST = path.resolve(__dirname, "docroot");
@@ -16,24 +19,23 @@ module.exports = (env) => {
 			statistics: path.resolve(SCRIPTS, "statistics.js"),
 			style: path.resolve(SCRIPTS, "style.scss")
 		},
-		
-		devServer: {
-			static: './docroot',
-			watchFiles: ['webapp/*.js']
-		},
-
-		// watch: true,
 
 		output: {
 			path: DEST,
 			crossOriginLoading: 'anonymous',
-			filename: "scripts/[name].js"
+			filename: "scripts/[name].js",
+			clean: {
+				// dry: true,
+				keep(asset) {
+					return asset.includes(".html")
+				}
+			}
 		},
 
 		module: {
 			rules: [
 				{
-					test: /\.js/,
+					test: /\.js$/,
 					exclude: /node_modules/,
 					use: {
 						loader: "babel-loader",
@@ -66,8 +68,11 @@ module.exports = (env) => {
 				},
 
 				{
-					test: /\.woff(2)?(\?v=[0-9]\.[0-9]\.[0-9])?$/,
-					include: path.resolve(__dirname, './node_modules/bootstrap-icons/font/fonts'),
+					test: /\.(woff(2)?|ttf)(\?v=[0-9]\.[0-9]\.[0-9])?$/,
+					include: [
+						path.resolve(__dirname, './node_modules/bootstrap-icons/font/fonts'),
+						path.resolve(SCRIPTS, 'fonts')
+					],
 					type: 'asset/resource',
 					generator: {
 						filename: 'fonts/[name][ext]'
@@ -80,31 +85,28 @@ module.exports = (env) => {
 			extensions: ['.js', '.css', '.scss'],
 		},
 
-		optimization: { minimizer: [] },
+		optimization: {
+			minimize: true,
+			minimizer: [new TerserPlugin()]
+		},
 
 		target: 'web',
 
 		plugins: [
 			new MiniCssExtractPlugin({
 				filename: "css/[name].css"
+			}),
+			new PurgeCSSPlugin({
+				paths: glob.sync([
+					`${SCRIPTS}/**/*`,
+					`${DEST}/**/*`
+				], { nodir: true })
 			})
 		]
 	};
 
 	if (PRODUCTION) {
 		webpackConf.mode = "production";
-
-		webpackConf.plugins.push(
-			new CleanWebpackPlugin({
-				verbose: true,
-				cleanOnceBeforeBuildPatterns: [
-					'css/*',
-					'fonts/*',
-					'scripts/*',
-				]
-				
-			})
-		);
 	} else {
 		webpackConf.mode = "development";
 		webpackConf.devtool = 'source-map';
