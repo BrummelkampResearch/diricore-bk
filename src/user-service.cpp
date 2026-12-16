@@ -43,102 +43,112 @@ const int kIterations = 30000, kKeyLength = 32;
 
 // --------------------------------------------------------------------
 
-void SetStdinEcho(bool inEnable) {
-  struct termios tty;
-  ::tcgetattr(STDIN_FILENO, &tty);
-  if (not inEnable)
-    tty.c_lflag &= ~ECHO;
-  else
-    tty.c_lflag |= ECHO;
+void SetStdinEcho(bool inEnable)
+{
+	struct termios tty;
+	::tcgetattr(STDIN_FILENO, &tty);
+	if (not inEnable)
+		tty.c_lflag &= ~ECHO;
+	else
+		tty.c_lflag |= ECHO;
 
-  (void)::tcsetattr(STDIN_FILENO, TCSANOW, &tty);
+	(void)::tcsetattr(STDIN_FILENO, TCSANOW, &tty);
 }
 
-bool askYesNo(const std::string &msg, bool defaultYes) {
-  std::string yesno;
-  std::cout << msg << (defaultYes ? " [Y/n]: " : " [y/N]: ");
-  std::cout.flush();
-  std::getline(std::cin, yesno);
+bool askYesNo(const std::string &msg, bool defaultYes)
+{
+	std::string yesno;
+	std::cout << msg << (defaultYes ? " [Y/n]: " : " [y/N]: ");
+	std::cout.flush();
+	std::getline(std::cin, yesno);
 
-  return yesno.empty()
-             ? defaultYes
-             : zeep::iequals(yesno, "y") or zeep::iequals(yesno, "yes");
+	return yesno.empty()
+	           ? defaultYes
+	           : zeep::iequals(yesno, "y") or zeep::iequals(yesno, "yes");
 }
 
-std::string ask(const std::string &msg, std::string defaultAnswer = {}) {
-  std::cout << msg;
-  if (defaultAnswer.empty())
-    std::cout << ": ";
-  else
-    std::cout << " [" << defaultAnswer << "]: ";
-  std::cout.flush();
+std::string ask(const std::string &msg, std::string defaultAnswer = {})
+{
+	std::cout << msg;
+	if (defaultAnswer.empty())
+		std::cout << ": ";
+	else
+		std::cout << " [" << defaultAnswer << "]: ";
+	std::cout.flush();
 
-  std::string answer;
-  std::getline(std::cin, answer);
-  return answer.empty() ? defaultAnswer : answer;
+	std::string answer;
+	std::getline(std::cin, answer);
+	return answer.empty() ? defaultAnswer : answer;
 }
 
-std::string askPassword(const std::string &old_password = "") {
-  std::string password;
+std::string askPassword(const std::string &old_password = "")
+{
+	std::string password;
 
-  for (;;) {
-    for (;;) {
-      std::cout << "Password ";
-      if (not old_password.empty())
-        std::cout << "[********]: ";
-      else
-        std::cout << ": ";
-      std::cout.flush();
-      SetStdinEcho(false);
-      std::getline(std::cin, password);
-      std::cout << '\n';
-      if (password.empty())
-        password = old_password;
-      if (not password.empty())
-        break;
-      std::cout << "Empty passwords are not allowed\n";
-    }
+	for (;;)
+	{
+		for (;;)
+		{
+			std::cout << "Password ";
+			if (not old_password.empty())
+				std::cout << "[********]: ";
+			else
+				std::cout << ": ";
+			std::cout.flush();
+			SetStdinEcho(false);
+			std::getline(std::cin, password);
+			std::cout << '\n';
+			if (password.empty())
+				password = old_password;
+			if (not password.empty())
+				break;
+			std::cout << "Empty passwords are not allowed\n";
+		}
 
-    if (not user_service::isValidPassword(password)) {
-      std::cout << "Not a valid password, should be at least 8 characters long "
-                   "and contain letters, digits and special characters\n";
-      continue;
-    }
+		if (not user_service::isValidPassword(password))
+		{
+			std::cout << "Not a valid password, should be at least 8 characters long "
+						 "and contain letters, digits and special characters\n";
+			continue;
+		}
 
-    if (password != old_password) {
-      std::string pwcheck;
-      std::cout << "Password (check): ";
-      std::cout.flush();
-      SetStdinEcho(false);
-      std::getline(std::cin, pwcheck);
-      std::cout << '\n';
+		if (password != old_password)
+		{
+			std::string pwcheck;
+			std::cout << "Password (check): ";
+			std::cout.flush();
+			SetStdinEcho(false);
+			std::getline(std::cin, pwcheck);
+			std::cout << '\n';
 
-      if (password != pwcheck) {
-        std::cout << "passwords do not match\n";
-        continue;
-      }
-    }
+			if (password != pwcheck)
+			{
+				std::cout << "passwords do not match\n";
+				continue;
+			}
+		}
 
-    break;
-  }
+		break;
+	}
 
-  SetStdinEcho(true);
+	SetStdinEcho(true);
 
-  return password;
+	return password;
 }
 
-std::string askPasswordSimple() {
-  std::string password;
+std::string askPasswordSimple()
+{
+	std::string password;
 
-  std::cout << "Password: ";
-  std::cout.flush();
-  SetStdinEcho(false);
-  std::getline(std::cin, password);
-  std::cout << '\n';
+	std::cout << "Password: ";
+	std::cout.flush();
+	SetStdinEcho(false);
+	std::getline(std::cin, password);
+	std::cout << '\n';
 
-  SetStdinEcho(true);
+	SetStdinEcho(true);
 
-  return password;
+	return password;
 }
 
 // --------------------------------------------------------------------
@@ -148,818 +158,924 @@ std::unique_ptr<user_service> user_service::s_instance;
 void user_service::init() { s_instance.reset(new user_service()); }
 
 void user_service::init(const std::string &smtp_server, uint16_t smtp_port,
-                        const std::string &smtp_user,
-                        const std::string &smtp_password) {
-  s_instance.reset(
-      new user_service(smtp_server, smtp_port, smtp_user, smtp_password));
+	const std::string &smtp_user,
+	const std::string &smtp_password)
+{
+	s_instance.reset(
+		new user_service(smtp_server, smtp_port, smtp_user, smtp_password));
 }
 
 user_service &user_service::instance() { return *s_instance; }
 
-zeep::http::user_details
-user_service::load_user(const std::string &username) const {
-  zeep::http::user_details result;
-
-  try {
-    pqxx::transaction tx(db_connection::instance());
-
-    auto r = tx.exec("SELECT password, admin "
-                     "FROM public.users "
-                     "WHERE username = " +
-                     tx.quote(username) + " AND active = true")
-                 .one_row();
-    tx.commit();
-
-    result.username = username;
-    result.password = r.at("password").as<std::string>();
-    result.roles.insert("USER");
-    if (r.at("admin").as<bool>())
-      result.roles.insert("ADMIN");
-  } catch (const pqxx::unexpected_rows &ex) {
-    std::clog << "Error loading user " << std::quoted(username) << ": "
-              << ex.what() << '\n';
-    throw unknown_user();
-  }
-
-  return result;
-}
-
-std::string user_service::create_password_hash(const std::string &password) {
-  zeep::http::pbkdf2_sha256_password_encoder enc(kIterations, kKeyLength);
-  return enc.encode(password);
-}
-
-std::vector<user> user_service::get_all_users() {
-  pqxx::transaction tx(db_connection::instance());
-
-  std::vector<user> users;
-  for (auto const &[id, username, firstname, lastname, email, active, admin] :
-       tx.stream<uint32_t, std::string, std::optional<std::string>,
-                 std::optional<std::string>, std::string, bool, bool>(
-           "SELECT id, username, first_name, last_name, email, active, admin "
-           "FROM public.users")) {
-    users.emplace_back(user{id,
-                            username,
-                            firstname.value_or(""),
-                            lastname.value_or(""),
-                            email,
-                            {},
-                            active,
-                            admin});
-  }
-
-  tx.commit();
-
-  return users;
-}
-
-std::vector<group> user_service::get_all_groups() {
-  pqxx::transaction tx(db_connection::instance());
-
-  std::vector<group> groups;
-
-  for (auto const &[id, name, member] :
-       tx.stream<uint32_t, std::string, std::optional<std::string>>(
-           "SELECT g.id, g.name, u.username FROM public.groups g LEFT JOIN "
-           "public.members m ON g.id = m.group_id LEFT JOIN public.users u ON "
-           "m.user_id = u.id ORDER BY g.name")) {
-    if (groups.empty() or groups.back().id != id)
-      groups.emplace_back(group{id, name});
-
-    if (member)
-      groups.back().members.push_back(*member);
-  }
-
-  tx.commit();
-
-  return groups;
-}
-
-bool user_service::user_exists(const std::string &username) {
-  pqxx::transaction tx(db_connection::instance());
-  auto row = tx.exec("SELECT COUNT(*) FROM public.users WHERE username = " +
-                     tx.quote(username))
-                 .one_row();
-  tx.commit();
-
-  return row[0].as<int>() == 1;
-}
-
-// --------------------------------------------------------------------
-
-user user_service::retrieve_user(uint32_t id) {
-  pqxx::transaction tx(db_connection::instance());
-  user user{.id = id};
-
-  try {
-    auto row =
-        tx.exec("SELECT * FROM public.users WHERE id = " + std::to_string(id))
-            .one_row();
-    tx.commit();
-
-    user.username = row.at("username").as<std::string>();
-    user.id = id;
-    user.email = row.at("email").as<std::string>();
-    user.firstname = row.at("first_name").as<std::string>("");
-    user.lastname = row.at("last_name").as<std::string>("");
-    user.admin = row.at("admin").as<bool>();
-    user.active = row.at("active").as<bool>();
-
-    pqxx::transaction tx2(db_connection::instance());
-    for (auto const &[name] : tx2.stream<std::string>(
-             "SELECT g.name FROM public.groups g LEFT JOIN public.members m ON "
-             "g.id = m.group_id WHERE m.user_id = " +
-             std::to_string(user.id))) {
-      user.groups.push_back(name);
-    }
-    tx2.commit();
-  } catch (const pqxx::unexpected_rows &e) {
-    std::throw_with_nested(unknown_user());
-  }
-
-  return user;
-}
-
-user user_service::retrieve_user(const std::string &name) {
-  pqxx::transaction tx(db_connection::instance());
-  user user{.username = name};
-
-  try {
-    auto row =
-        tx.exec("SELECT * FROM public.users WHERE username = " + tx.quote(name))
-            .one_row();
-    tx.commit();
-
-    user.id = row.at("id").as<uint32_t>();
-    user.email = row.at("email").as<std::string>();
-    user.firstname = row.at("first_name").as<std::string>("");
-    user.lastname = row.at("last_name").as<std::string>("");
-    user.admin = row.at("admin").as<bool>();
-    user.active = row.at("active").as<bool>();
-
-    pqxx::transaction tx2(db_connection::instance());
-    for (auto const &[name] : tx2.stream<std::string>(
-             "SELECT g.name FROM public.groups g LEFT JOIN public.members m ON "
-             "g.id = m.group_id WHERE m.user_id = " +
-             std::to_string(user.id))) {
-      user.groups.push_back(name);
-    }
-    tx2.commit();
-  } catch (const pqxx::unexpected_rows &e) {
-    std::throw_with_nested(unknown_user());
-  }
-
-  return user;
-}
-
-user user_service::retrieve_user_by_email(const std::string &email) {
-  pqxx::transaction tx(db_connection::instance());
-
-  user user;
-
-  try {
-    auto row =
-        tx.exec("SELECT * FROM public.users WHERE email = " + tx.quote(email))
-            .one_row();
-    tx.commit();
-
-    user.username = row.at("name").as<std::string>();
-    user.id = row.at("id").as<uint32_t>();
-    user.email = row.at("email").as<std::string>();
-    user.firstname = row.at("first_name").as<std::string>("");
-    user.lastname = row.at("last_name").as<std::string>("");
-    user.admin = row.at("admin").as<bool>();
-    user.active = row.at("active").as<bool>();
-
-    pqxx::transaction tx2(db_connection::instance());
-    for (auto const &[name] : tx2.stream<std::string>(
-             "SELECT g.name FROM public.groups g LEFT JOIN public.members m ON "
-             "g.id = m.group_id WHERE m.user_id = " +
-             std::to_string(user.id))) {
-      user.groups.push_back(name);
-    }
-    tx2.commit();
-  } catch (const pqxx::unexpected_rows &e) {
-    std::throw_with_nested(unknown_user());
-  }
-
-  return user;
-}
-
-uint32_t user_service::create_user(const user &user) {
-  if (not user.password or user.password->empty() or
-      not isValidPassword(*user.password))
-    throw std::runtime_error("Invalid password");
-
-  if (not isValidUsername(user.username))
-    throw std::runtime_error("Invalid username");
-
-  if (user_exists(user.username))
-    throw std::runtime_error("User already exists");
-
-  if (not isValidEmail(user.email))
-    throw std::runtime_error("Invalid e-mail address");
-
-  auto pw = user_service::create_password_hash(*user.password);
-
-  pqxx::transaction tx(db_connection::instance());
-  auto r = tx.exec("INSERT INTO public.users (username, password, email, "
-                   "first_name, last_name, active, admin) "
-                   "VALUES(" +
-                   tx.quote(user.username) + ", " + tx.quote(pw) + ", " +
-                   tx.quote(user.email) + ", " + tx.quote(user.firstname) +
-                   ", " + tx.quote(user.lastname) + ", " +
-                   tx.quote(user.active) + ", " + tx.quote(user.admin) +
-                   ") "
-                   "RETURNING id")
-               .one_row();
-
-  uint32_t id = r[0].as<uint32_t>();
-  tx.commit();
-
-  return id;
-}
-
-void user_service::update_user(uint32_t id, const user &user) {
-  pqxx::transaction tx(db_connection::instance());
-
-  if (not user.password)
-    tx.exec("UPDATE public.users SET email = " + tx.quote(user.email) +
-            ", "
-            " first_name = " +
-            tx.quote(user.firstname) +
-            ", "
-            " last_name = " +
-            tx.quote(user.lastname) +
-            ", "
-            " active = " +
-            tx.quote(user.active) +
-            ", "
-            " admin = " +
-            tx.quote(user.admin) + " WHERE id = " + std::to_string(id))
-        .no_rows();
-  else if (user.password->empty() or not isValidPassword(*user.password))
-    throw std::runtime_error("Invalid password");
-  else {
-    tx.exec("UPDATE public.users SET email = " + tx.quote(user.email) +
-            ", "
-            " password = " +
-            tx.quote(user_service::create_password_hash(*user.password)) +
-            ", "
-            " first_name = " +
-            tx.quote(user.firstname) +
-            ", "
-            " last_name = " +
-            tx.quote(user.lastname) +
-            ", "
-            " active = " +
-            tx.quote(user.active) +
-            ", "
-            " admin = " +
-            tx.quote(user.admin) + " WHERE id = " + std::to_string(id))
-        .no_rows();
-  }
-
-  tx.commit();
-}
-
-void user_service::delete_user(uint32_t id) {
-  pqxx::transaction tx(db_connection::instance());
-  tx.exec("DELETE FROM public.users WHERE id = " + std::to_string(id))
-      .no_rows();
-  tx.commit();
-}
-
-// --------------------------------------------------------------------
-
-uint32_t user_service::create_group(const group &group) {
-  pqxx::transaction tx1(db_connection::instance());
-
-  auto r = tx1.exec("INSERT INTO public.groups (name) "
-                    "VALUES(" +
-                    tx1.quote(group.name) +
-                    ") "
-                    "RETURNING id")
-               .one_row();
-
-  uint32_t group_id = r[0].as<uint32_t>();
-  tx1.commit();
-
-  for (auto &m : group.members) {
-    pqxx::transaction tx(db_connection::instance());
-    tx.exec("INSERT INTO public.members (group_id, user_id) "
-            "VALUES(" +
-            std::to_string(group_id) + ", " +
-            "(SELECT id FROM public.users WHERE username = " + tx.quote(m) +
-            "))")
-        .no_rows();
-    tx.commit();
-  }
-
-  return group_id;
-}
-
-group user_service::retrieve_group(uint32_t id) {
-  pqxx::transaction tx(db_connection::instance());
-  group group{.id = id};
-
-  try {
-    auto row =
-        tx.exec("SELECT * FROM public.groups WHERE id = " + std::to_string(id))
-            .one_row();
-    tx.commit();
-
-    group.name = row.at("name").as<std::string>();
-
-    pqxx::transaction tx2(db_connection::instance());
-    for (const auto &[member] : tx2.stream<std::string>(
-             "SELECT u.username FROM public.members m JOIN public.users u ON "
-             "m.user_id = u.id WHERE m.group_id = " +
-             std::to_string(id))) {
-      group.members.push_back(member);
-    }
-  } catch (const pqxx::unexpected_rows &e) {
-    std::throw_with_nested(unknown_group());
-  }
-
-  return group;
-}
-
-void user_service::update_group(uint32_t id, group group) {
-  auto current = retrieve_group(id);
-
-  if (current.name != group.name) {
-    pqxx::transaction tx(db_connection::instance());
-    tx.exec("UPDATE public.groups SET name = " + tx.quote(group.name) +
-            " WHERE id = " + std::to_string(id))
-        .no_rows();
-    tx.commit();
-  }
-
-  if (current.members != group.members) {
-    std::sort(group.members.begin(), group.members.end());
-    std::sort(current.members.begin(), current.members.end());
-
-    std::vector<std::string> diff;
-    std::set_difference(group.members.begin(), group.members.end(),
-                        current.members.begin(), current.members.end(),
-                        std::back_inserter(diff));
-
-    for (auto &member : diff) {
-      pqxx::transaction tx(db_connection::instance());
-      tx.exec("INSERT INTO public.members (group_id, user_id) "
-              "VALUES(" +
-              std::to_string(id) + ", " +
-              "(SELECT id FROM public.users WHERE username = " +
-              tx.quote(member) + "))")
-          .no_rows();
-      tx.commit();
-    }
-
-    diff.clear();
-
-    std::set_difference(current.members.begin(), current.members.end(),
-                        group.members.begin(), group.members.end(),
-                        std::back_inserter(diff));
-
-    for (auto &member : diff) {
-      pqxx::transaction tx(db_connection::instance());
-      tx.exec("DELETE FROM public.members WHERE group_id = " + tx.quote(id) +
-              " AND user_id = (SELECT id FROM public.users WHERE username = " +
-              tx.quote(member) + ")")
-          .no_rows();
-      tx.commit();
-    }
-  }
-}
-
-void user_service::delete_group(uint32_t id) {
-  pqxx::transaction tx(db_connection::instance());
-  tx.exec("DELETE FROM public.groups WHERE id = " + std::to_string(id))
-      .no_rows();
-  tx.commit();
-}
-
-// --------------------------------------------------------------------
-
-bool user_service::isValidUsername(const std::string &name) {
-  std::regex rx("^[-a-z0-9_.]{4,30}$", std::regex::icase);
-  return std::regex_match(name, rx);
-}
-
-bool user_service::isValidPassword(const std::string &password) {
-  int special = 0, numbers = 0, upper = 0, lower = 0;
-  for (auto ch : password) {
-    if (std::isupper(ch))
-      upper = 1;
-    else if (std::islower(ch))
-      lower = 1;
-    else if (std::isdigit(ch))
-      numbers = 1;
-    else if (std::ispunct(ch))
-      special = 1;
-  }
-
-  return password.length() >= 6 and (upper + lower + numbers + special) >= 3;
-}
-
-bool user_service::isValidEmail(const std::string &email) {
-  std::regex rx(
-      R"((?:[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*|"(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21\x23-\x5b\x5d-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])*")@(?:(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?|\[(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?|[a-z0-9-]*[a-z0-9]:(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21-\x5a\x53-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])+)\]))",
-      std::regex::icase);
-  return std::regex_match(email, rx);
-}
-
-bool user_service::isExistingEmail(const std::string &email) {
-  pqxx::transaction tx0(db_connection::instance());
-
-  auto v = tx0.query_value<int>(
-      "SELECT COUNT(*) FROM public.users WHERE email = " + tx0.quote(email));
-  tx0.commit();
-
-  return v == 1;
-}
-
-std::string user_service::generate_password() {
-  const bool includeDigits = true, includeSymbols = true,
-             includeCapitals = true, noAmbiguous = true;
-  const int length = 10;
-
-  std::random_device rng;
-
-  std::string result;
-
-  std::set<std::string> kAmbiguous{"B", "8", "G", "6", "I", "1", "l", "0",
-                                   "O", "Q", "D", "S", "5", "Z", "2"};
-
-  std::vector<std::string> vowels{"a", "ae", "ah", "ai", "e",  "ee", "ei",
-                                  "i", "ie", "o",  "oh", "oo", "u"};
-  std::vector<std::string> consonants{"b",  "c",  "ch", "d", "f", "g",  "gh",
-                                      "h",  "j",  "k",  "l", "m", "n",  "ng",
-                                      "p",  "ph", "qu", "r", "s", "sh", "t",
-                                      "th", "v",  "w",  "x", "y", "z"};
-
-  bool vowel = rng();
-  bool wasVowel = false, hasDigits = false, hasSymbols = false,
-       hasCapitals = false;
-
-  for (;;) {
-    if (result.length() >= length) {
-      if (result.length() > length or includeDigits != hasDigits or
-          includeSymbols != hasSymbols or includeCapitals != hasCapitals) {
-        result.clear();
-        hasDigits = hasSymbols = hasCapitals = false;
-        continue;
-      }
-
-      break;
-    }
-
-    std::string s;
-    if (vowel) {
-      do
-        s = vowels[rng() % vowels.size()];
-      while (wasVowel and s.length() > 1);
-    } else
-      s = consonants[rng() % consonants.size()];
-
-    if (s.length() + result.length() > length)
-      continue;
-
-    if (noAmbiguous and kAmbiguous.count(s))
-      continue;
-
-    if (includeCapitals and
-        (result.length() == s.length() or vowel == false) and
-        (rng() % 10) < 2) {
-      for (auto &ch : s)
-        ch = std::toupper(ch);
-      hasCapitals = true;
-    }
-    result += s;
-
-    if (vowel and (wasVowel or s.length() > 1 or (rng() % 10) > 3)) {
-      vowel = false;
-      wasVowel = true;
-    } else {
-      wasVowel = vowel;
-      vowel = true;
-    }
-
-    if (hasDigits == false and includeDigits and (rng() % 10) < 3) {
-      std::string ch;
-      do
-        ch = (rng() % 10) + '0';
-      while (noAmbiguous and kAmbiguous.count(ch));
-
-      result += ch;
-      hasDigits = true;
-    } else if (hasSymbols == false and includeSymbols and (rng() % 10) < 2) {
-      std::vector<char> kSymbols{
-          '!', '"',  '#', '$', '%', '&', '\'', '(', ')', '*', '+',
-          ',', '-',  '.', '/', ':', ';', '<',  '=', '>', '?', '@',
-          '[', '\\', ']', '^', '_', '`', '{',  '|', '}', '~',
-      };
-
-      result += kSymbols[rng() % kSymbols.size()];
-      hasSymbols = true;
-    }
-  }
-
-  return result;
-}
-
-void user_service::send_new_password_for(const std::string &email) {
-  throw std::logic_error("Not implemented");
-
-  // std::cerr << "Request reset password for " << email << '\n';
-
-  // if (not isValidEmail(email))
-  // 	std::cerr << "Not a valid e-mail address\n";
-  // else if (not isExistingEmail(email))
-  // 	std::cerr << "Not a known e-mail adress\n";
-  // else
-  // {
-  // 	std::string newPassword = generate_password();
-  // 	std::string newPasswordHash = create_password_hash(newPassword);
-
-  // 	std::cerr << "Reset password for " << email << " to " << newPasswordHash
-  // << '\n';
-
-  // 	// --------------------------------------------------------------------
-
-  // 	pqxx::transaction tx(db_connection::instance());
-  // 	tx.exec0("UPDATE public.users SET password = " +
-  // tx.quote(newPasswordHash) + " WHERE email = " + tx.quote(email));
-
-  // 	// --------------------------------------------------------------------
-
-  // 	mailio::message msg;
-  // 	// msg.add_from(mailio::mail_address("Phenosaurus User Management
-  // Service", "phenosaurus@nki.nl"));
-  // 	msg.add_from(mailio::mail_address("Phenosaurus User Management Service",
-  // "maarten@hekkelman.com"));
-  // 	msg.add_recipient(mailio::mail_address("Phenosaurus user", email));
-  // 	msg.subject("New password for Phenosaurus");
-
-  // 	std::ostringstream content;
-
-  // 	mrsrc::istream is("reset-password-mail.txt");
-
-  // 	std::string line;
-  // 	while (std::getline(is, line))
-  // 	{
-  // 		auto i = line.find("^1");
-  // 		if (i != std::string::npos)
-  // 			line.replace(i, 2, newPassword);
-  // 		content << line << '\n';
-  // 	}
-
-  // 	msg.content(content.str());
-  // 	msg.content_type(mailio::mime::media_type_t::TEXT, "plain", "utf-8");
-  // 	msg.content_transfer_encoding(mailio::mime::content_transfer_encoding_t::BINARY);
-
-  // 	if (m_smtp_port == 25)
-  // 	{
-  // 		mailio::smtp conn(m_smtp_server, m_smtp_port);
-  // 		conn.authenticate(m_smtp_user, m_smtp_password,
-  // m_smtp_user.empty() ? mailio::smtp::auth_method_t::NONE :
-  // mailio::smtp::auth_method_t::LOGIN); 		conn.submit(msg);
-  // 	}
-  // 	else if (m_smtp_port == 465)
-  // 	{
-  // 		mailio::smtps conn(m_smtp_server, m_smtp_port);
-  // 		conn.authenticate(m_smtp_user, m_smtp_password,
-  // m_smtp_user.empty() ? mailio::smtps::auth_method_t::NONE :
-  // mailio::smtps::auth_method_t::LOGIN); 		conn.submit(msg);
-  // 	}
-  // 	else if (m_smtp_port == 587 and not m_smtp_user.empty())
-  // 	{
-  // 		mailio::smtps conn(m_smtp_server, m_smtp_port);
-  // 		conn.authenticate(m_smtp_user, m_smtp_password,
-  // mailio::smtps::auth_method_t::START_TLS); 		conn.submit(msg);
-  // 	}
-  // 	else
-  // 		throw std::runtime_error("Unable to send message, smtp
-  // configuration error");
-
-  // 	// --------------------------------------------------------------------
-  // 	// Sending the new password succeeded
-
-  // 	tx.commit();
-  // }
-}
-
-// --------------------------------------------------------------------
-
-user_service_html_controller::user_service_html_controller() {
-  mount("reset-password", &user_service_html_controller::handle_reset_password);
-}
-
-void user_service_html_controller::handle_reset_password(
-    const zeep::http::request &request, const zeep::http::scope &scope,
-    zeep::http::reply &reply) {
-  if (request.get_method() == "GET")
-    get_template_processor().create_reply_from_template("reset-password", scope,
-                                                        reply);
-  else {
-    try {
-      auto email = request.get_parameter("email");
-
-      user_service::instance().send_new_password_for(email);
-    } catch (const std::exception &ex) {
-      std::cerr << ex.what() << '\n';
-    }
-
-    reply = zeep::http::reply::redirect("login");
-  }
-}
-
-// --------------------------------------------------------------------
-
-user_admin_html_controller::user_admin_html_controller()
-    : zeep::http::html_controller("/admin") {
-  mount("users", &user_admin_html_controller::handle_user_admin);
-  mount("groups", &user_admin_html_controller::handle_group_admin);
-}
-
-void user_admin_html_controller::handle_user_admin(
-    const zeep::http::request &request, const zeep::http::scope &scope,
-    zeep::http::reply &reply) {
-  zeep::http::scope sub(scope);
-
-  zeep::json::element users;
-  auto u = user_service::instance().get_all_users();
-  to_element(users, u);
-  sub.put("users", users);
-
-  get_template_processor().create_reply_from_template("admin-users.html", sub,
-                                                      reply);
-}
-
-void user_admin_html_controller::handle_group_admin(
-    const zeep::http::request &request, const zeep::http::scope &scope,
-    zeep::http::reply &reply) {
-  zeep::http::scope sub(scope);
-
-  zeep::json::element users;
-  auto u = user_service::instance().get_all_users();
-  to_element(users, u);
-  sub.put("users", users);
-
-  zeep::json::element groups;
-  auto g = user_service::instance().get_all_groups();
-  to_element(groups, g);
-  sub.put("groups", groups);
-
-  get_template_processor().create_reply_from_template("admin-groups.html", sub,
-                                                      reply);
-}
-
-// --------------------------------------------------------------------
-
-user_admin_rest_controller::user_admin_rest_controller()
-    : zeep::http::rest_controller("/admin") {
-  map_post_request("user", &user_admin_rest_controller::create_user, "user");
-  map_get_request("user/{id}", &user_admin_rest_controller::retrieve_user,
-                  "id");
-  map_put_request("user/{id}", &user_admin_rest_controller::update_user, "id",
-                  "user");
-  map_delete_request("user/{id}", &user_admin_rest_controller::delete_user,
-                     "id");
-
-  map_post_request("group", &user_admin_rest_controller::create_group, "group");
-  map_get_request("group/{id}", &user_admin_rest_controller::retrieve_group,
-                  "id");
-  map_put_request("group/{id}", &user_admin_rest_controller::update_group, "id",
-                  "group");
-  map_delete_request("group/{id}", &user_admin_rest_controller::delete_group,
-                     "id");
-}
-
-uint32_t user_admin_rest_controller::create_user(const user &user) {
-  return user_service::instance().create_user(user);
-}
-
-user user_admin_rest_controller::retrieve_user(uint32_t id) {
-  return user_service::instance().retrieve_user(id);
-}
-
-void user_admin_rest_controller::update_user(uint32_t id, const user &user) {
-  user_service::instance().update_user(id, user);
-}
-
-void user_admin_rest_controller::delete_user(uint32_t id) {
-  user_service::instance().delete_user(id);
-}
-
-uint32_t user_admin_rest_controller::create_group(const group &group) {
-  return user_service::instance().create_group(group);
-}
-
-group user_admin_rest_controller::retrieve_group(uint32_t id) {
-  return user_service::instance().retrieve_group(id);
-}
-
-void user_admin_rest_controller::update_group(uint32_t id, const group &group) {
-  user_service::instance().update_group(id, group);
-}
-
-void user_admin_rest_controller::delete_group(uint32_t id) {
-  user_service::instance().delete_group(id);
-}
-
-#if 0
-// --------------------------------------------------------------------
-
-int passwd_main(int argc, char *const argv[])
+std::optional<zeep::http::user_details> user_service::load_user(const std::string &username) const
 {
-	load_and_init_config(
-		R"(usage: screen-analyzer passwd [options] <username>)",
-		mcfp::make_option<std::string>("db-host", "Database host"),
-		mcfp::make_option<std::string>("db-port", "Database port"),
-		mcfp::make_option<std::string>("db-dbname", "Database name"),
-		mcfp::make_option<std::string>("db-user", "Database user name"),
-		mcfp::make_option<std::string>("db-password", "Database password"),
-		mcfp::make_option<std::string>("smtp-server", "SMTP server address for sending out new passwords"),
-		mcfp::make_option<uint16_t>("smtp-port", "SMTP server port for sending out new passwords"),
-		mcfp::make_option<std::string>("smtp-user", "SMTP server user name for sending out new passwords"),
-		mcfp::make_option<std::string>("smtp-password", "SMTP server password name for sending out new passwords"));
-
-	auto &config = mcfp::config::instance();
-	parse_argv(argc, argv, config);
-
-	if (config.operands().size() != 1)
+	try
 	{
-		std::cerr << "Missing argument (username)\n"
-				  << config;
-		exit(1);
+		zeep::http::user_details result;
+
+		pqxx::transaction tx(db_connection::instance());
+
+		auto r = tx.exec("SELECT password, admin "
+						 "FROM public.users "
+						 "WHERE username = " +
+						 tx.quote(username) + " AND active = true")
+		             .one_row();
+		tx.commit();
+
+		result.username = username;
+		result.password = r.at("password").as<std::string>();
+		result.roles.insert("USER");
+		if (r.at("admin").as<bool>())
+			result.roles.insert("ADMIN");
+
+		return result;
+	}
+	catch (const pqxx::unexpected_rows &ex)
+	{
+		std::clog << "Error loading user " << std::quoted(username) << ": "
+				  << ex.what() << '\n';
+		return std::nullopt;
+	}
+}
+
+std::string user_service::create_password_hash(const std::string &password)
+{
+	zeep::http::pbkdf2_sha256_password_encoder enc(kIterations, kKeyLength);
+	return enc.encode(password);
+}
+
+std::vector<user> user_service::get_all_users()
+{
+	pqxx::transaction tx(db_connection::instance());
+
+	std::vector<user> users;
+	for (auto const &[id, username, firstname, lastname, email, active, admin] :
+		tx.stream<uint32_t, std::string, std::optional<std::string>,
+			std::optional<std::string>, std::string, bool, bool>(
+			"SELECT id, username, first_name, last_name, email, active, admin "
+			"FROM public.users"))
+	{
+		users.emplace_back(user{ id,
+			username,
+			firstname.value_or(""),
+			lastname.value_or(""),
+			email,
+			{},
+			active,
+			admin });
 	}
 
-	// --------------------------------------------------------------------
+	tx.commit();
 
-	std::string username = config.operands().front();
-	if (not user_service::isValidUsername(username))
-		throw std::runtime_error("Not a valid username");
+	return users;
+}
 
-	// --------------------------------------------------------------------
+std::vector<group> user_service::get_all_groups()
+{
+	pqxx::transaction tx(db_connection::instance());
 
-	std::vector<std::string> vConn;
-	for (std::string opt : { "db-host", "db-port", "db-dbname", "db-user", "db-password" })
+	std::vector<group> groups;
+
+	for (auto const &[id, name, member] :
+		tx.stream<uint32_t, std::string, std::optional<std::string>>(
+			"SELECT g.id, g.name, u.username FROM public.groups g LEFT JOIN "
+			"public.members m ON g.id = m.group_id LEFT JOIN public.users u ON "
+			"m.user_id = u.id ORDER BY g.name"))
 	{
-		if (config.count(opt) == 0)
-			continue;
+		if (groups.empty() or groups.back().id != id)
+			groups.emplace_back(group{ id, name });
 
-		vConn.push_back(opt.substr(3) + "=" + config.get(opt));
+		if (member)
+			groups.back().members.push_back(*member);
 	}
 
-	db_connection::init(zeep::join(vConn, " "));
+	tx.commit();
 
-	// --------------------------------------------------------------------
+	return groups;
+}
 
-	std::string smtpServer = config.get("smtp-server");
-	uint16_t smtpPort = config.get<uint16_t>("smtp-port");
-	std::string smtpUser, smtpPassword;
-	if (config.count("smtp-user"))
-		smtpUser = config.get("smtp-user");
-	if (config.count("smtp-password"))
-		smtpPassword = config.get("smtp-password");
+bool user_service::user_exists(const std::string &username)
+{
+	pqxx::transaction tx(db_connection::instance());
+	auto row = tx.exec("SELECT COUNT(*) FROM public.users WHERE username = " +
+					   tx.quote(username))
+	               .one_row();
+	tx.commit();
 
-	user_service::init(smtpServer, smtpPort, smtpUser, smtpPassword);
+	return row[0].as<int>() == 1;
+}
 
-	auto &user_service = user_service::instance();
+// --------------------------------------------------------------------
 
-	// --------------------------------------------------------------------
+user user_service::retrieve_user(uint32_t id)
+{
+	pqxx::transaction tx(db_connection::instance());
+	user user{ .id = id };
 
-	if (user_service.user_exists(username))
+	try
 	{
-		auto user = user_service.retrieve_user(username);
-		user.password = askPassword("");
-		user_service.update_user(user.id, user);
-	}
-	else if (zeep::iequals(ask("\nUser unknown, add as new? [y/N]", "n"), "y"))
-	{
-		std::cout << "adding new user\n";
+		auto row =
+			tx.exec("SELECT * FROM public.users WHERE id = " + std::to_string(id))
+				.one_row();
+		tx.commit();
 
-		user user{ .username = username };
-		user.firstname = ask("First name of user");
-		user.lastname = ask("Last name of user");
+		user.username = row.at("username").as<std::string>();
+		user.id = id;
+		user.email = row.at("email").as<std::string>();
+		user.firstname = row.at("first_name").as<std::string>("");
+		user.lastname = row.at("last_name").as<std::string>("");
+		user.admin = row.at("admin").as<bool>();
+		user.active = row.at("active").as<bool>();
 
-		while (not user_service::isValidEmail(user.email))
+		pqxx::transaction tx2(db_connection::instance());
+		for (auto const &[name] : tx2.stream<std::string>(
+				 "SELECT g.name FROM public.groups g LEFT JOIN public.members m ON "
+				 "g.id = m.group_id WHERE m.user_id = " +
+				 std::to_string(user.id)))
 		{
-			if (not user.email.empty())
-				std::cerr << "Invalid e-mail address\n";
-			user.email = ask("E-mail address");
+			user.groups.push_back(name);
+		}
+		tx2.commit();
+	}
+	catch (const pqxx::unexpected_rows &e)
+	{
+		std::throw_with_nested(unknown_user());
+	}
+
+	return user;
+}
+
+user user_service::retrieve_user(const std::string &name)
+{
+	pqxx::transaction tx(db_connection::instance());
+	user user{ .username = name };
+
+	try
+	{
+		auto row =
+			tx.exec("SELECT * FROM public.users WHERE username = " + tx.quote(name))
+				.one_row();
+		tx.commit();
+
+		user.id = row.at("id").as<uint32_t>();
+		user.email = row.at("email").as<std::string>();
+		user.firstname = row.at("first_name").as<std::string>("");
+		user.lastname = row.at("last_name").as<std::string>("");
+		user.admin = row.at("admin").as<bool>();
+		user.active = row.at("active").as<bool>();
+
+		pqxx::transaction tx2(db_connection::instance());
+		for (auto const &[name] : tx2.stream<std::string>(
+				 "SELECT g.name FROM public.groups g LEFT JOIN public.members m ON "
+				 "g.id = m.group_id WHERE m.user_id = " +
+				 std::to_string(user.id)))
+		{
+			user.groups.push_back(name);
+		}
+		tx2.commit();
+	}
+	catch (const pqxx::unexpected_rows &e)
+	{
+		std::throw_with_nested(unknown_user());
+	}
+
+	return user;
+}
+
+user user_service::retrieve_user_by_email(const std::string &email)
+{
+	pqxx::transaction tx(db_connection::instance());
+
+	user user;
+
+	try
+	{
+		auto row =
+			tx.exec("SELECT * FROM public.users WHERE email = " + tx.quote(email))
+				.one_row();
+		tx.commit();
+
+		user.username = row.at("name").as<std::string>();
+		user.id = row.at("id").as<uint32_t>();
+		user.email = row.at("email").as<std::string>();
+		user.firstname = row.at("first_name").as<std::string>("");
+		user.lastname = row.at("last_name").as<std::string>("");
+		user.admin = row.at("admin").as<bool>();
+		user.active = row.at("active").as<bool>();
+
+		pqxx::transaction tx2(db_connection::instance());
+		for (auto const &[name] : tx2.stream<std::string>(
+				 "SELECT g.name FROM public.groups g LEFT JOIN public.members m ON "
+				 "g.id = m.group_id WHERE m.user_id = " +
+				 std::to_string(user.id)))
+		{
+			user.groups.push_back(name);
+		}
+		tx2.commit();
+	}
+	catch (const pqxx::unexpected_rows &e)
+	{
+		std::throw_with_nested(unknown_user());
+	}
+
+	return user;
+}
+
+uint32_t user_service::create_user(const user &user)
+{
+	if (not user.password or user.password->empty() or
+		not isValidPassword(*user.password))
+		throw std::runtime_error("Invalid password");
+
+	if (not isValidUsername(user.username))
+		throw std::runtime_error("Invalid username");
+
+	if (user_exists(user.username))
+		throw std::runtime_error("User already exists");
+
+	if (not isValidEmail(user.email))
+		throw std::runtime_error("Invalid e-mail address");
+
+	auto pw = user_service::create_password_hash(*user.password);
+
+	pqxx::transaction tx(db_connection::instance());
+	auto r = tx.exec("INSERT INTO public.users (username, password, email, "
+					 "first_name, last_name, active, admin) "
+					 "VALUES(" +
+					 tx.quote(user.username) + ", " + tx.quote(pw) + ", " +
+					 tx.quote(user.email) + ", " + tx.quote(user.firstname) +
+					 ", " + tx.quote(user.lastname) + ", " +
+					 tx.quote(user.active) + ", " + tx.quote(user.admin) +
+					 ") "
+					 "RETURNING id")
+	             .one_row();
+
+	uint32_t id = r[0].as<uint32_t>();
+	tx.commit();
+
+	return id;
+}
+
+void user_service::update_user(uint32_t id, const user &user)
+{
+	pqxx::transaction tx(db_connection::instance());
+
+	if (not user.password)
+		tx.exec("UPDATE public.users SET email = " + tx.quote(user.email) +
+				", "
+				" first_name = " +
+				tx.quote(user.firstname) +
+				", "
+				" last_name = " +
+				tx.quote(user.lastname) +
+				", "
+				" active = " +
+				tx.quote(user.active) +
+				", "
+				" admin = " +
+				tx.quote(user.admin) + " WHERE id = " + std::to_string(id))
+			.no_rows();
+	else if (user.password->empty() or not isValidPassword(*user.password))
+		throw std::runtime_error("Invalid password");
+	else
+	{
+		tx.exec("UPDATE public.users SET email = " + tx.quote(user.email) +
+				", "
+				" password = " +
+				tx.quote(user_service::create_password_hash(*user.password)) +
+				", "
+				" first_name = " +
+				tx.quote(user.firstname) +
+				", "
+				" last_name = " +
+				tx.quote(user.lastname) +
+				", "
+				" active = " +
+				tx.quote(user.active) +
+				", "
+				" admin = " +
+				tx.quote(user.admin) + " WHERE id = " + std::to_string(id))
+			.no_rows();
+	}
+
+	tx.commit();
+}
+
+void user_service::delete_user(uint32_t id)
+{
+	pqxx::transaction tx(db_connection::instance());
+	tx.exec("DELETE FROM public.users WHERE id = " + std::to_string(id))
+		.no_rows();
+	tx.commit();
+}
+
+// --------------------------------------------------------------------
+
+uint32_t user_service::create_group(const group &group)
+{
+	pqxx::transaction tx1(db_connection::instance());
+
+	auto r = tx1.exec("INSERT INTO public.groups (name) "
+					  "VALUES(" +
+					  tx1.quote(group.name) +
+					  ") "
+					  "RETURNING id")
+	             .one_row();
+
+	uint32_t group_id = r[0].as<uint32_t>();
+	tx1.commit();
+
+	for (auto &m : group.members)
+	{
+		pqxx::transaction tx(db_connection::instance());
+		tx.exec("INSERT INTO public.members (group_id, user_id) "
+				"VALUES(" +
+				std::to_string(group_id) + ", " +
+				"(SELECT id FROM public.users WHERE username = " + tx.quote(m) +
+				"))")
+			.no_rows();
+		tx.commit();
+	}
+
+	return group_id;
+}
+
+group user_service::retrieve_group(uint32_t id)
+{
+	pqxx::transaction tx(db_connection::instance());
+	group group{ .id = id };
+
+	try
+	{
+		auto row =
+			tx.exec("SELECT * FROM public.groups WHERE id = " + std::to_string(id))
+				.one_row();
+		tx.commit();
+
+		group.name = row.at("name").as<std::string>();
+
+		pqxx::transaction tx2(db_connection::instance());
+		for (const auto &[member] : tx2.stream<std::string>(
+				 "SELECT u.username FROM public.members m JOIN public.users u ON "
+				 "m.user_id = u.id WHERE m.group_id = " +
+				 std::to_string(id)))
+		{
+			group.members.push_back(member);
+		}
+	}
+	catch (const pqxx::unexpected_rows &e)
+	{
+		std::throw_with_nested(unknown_group());
+	}
+
+	return group;
+}
+
+void user_service::update_group(uint32_t id, group group)
+{
+	auto current = retrieve_group(id);
+
+	if (current.name != group.name)
+	{
+		pqxx::transaction tx(db_connection::instance());
+		tx.exec("UPDATE public.groups SET name = " + tx.quote(group.name) +
+				" WHERE id = " + std::to_string(id))
+			.no_rows();
+		tx.commit();
+	}
+
+	if (current.members != group.members)
+	{
+		std::sort(group.members.begin(), group.members.end());
+		std::sort(current.members.begin(), current.members.end());
+
+		std::vector<std::string> diff;
+		std::set_difference(group.members.begin(), group.members.end(),
+			current.members.begin(), current.members.end(),
+			std::back_inserter(diff));
+
+		for (auto &member : diff)
+		{
+			pqxx::transaction tx(db_connection::instance());
+			tx.exec("INSERT INTO public.members (group_id, user_id) "
+					"VALUES(" +
+					std::to_string(id) + ", " +
+					"(SELECT id FROM public.users WHERE username = " +
+					tx.quote(member) + "))")
+				.no_rows();
+			tx.commit();
 		}
 
-		user.password = askPassword("");
+		diff.clear();
 
-		user.active = zeep::iequals(ask("User is active [Y/n]", "y"), "y");
-		user.admin = zeep::iequals(ask("User is administrator [y/N]", "n"), "y");
+		std::set_difference(current.members.begin(), current.members.end(),
+			group.members.begin(), group.members.end(),
+			std::back_inserter(diff));
 
-		user_service.create_user(user);
+		for (auto &member : diff)
+		{
+			pqxx::transaction tx(db_connection::instance());
+			tx.exec("DELETE FROM public.members WHERE group_id = " + tx.quote(id) +
+					" AND user_id = (SELECT id FROM public.users WHERE username = " +
+					tx.quote(member) + ")")
+				.no_rows();
+			tx.commit();
+		}
+	}
+}
+
+void user_service::delete_group(uint32_t id)
+{
+	pqxx::transaction tx(db_connection::instance());
+	tx.exec("DELETE FROM public.groups WHERE id = " + std::to_string(id))
+		.no_rows();
+	tx.commit();
+}
+
+// --------------------------------------------------------------------
+
+bool user_service::isValidUsername(const std::string &name)
+{
+	std::regex rx("^[-a-z0-9_.]{4,30}$", std::regex::icase);
+	return std::regex_match(name, rx);
+}
+
+bool user_service::isValidPassword(const std::string &password)
+{
+	int special = 0, numbers = 0, upper = 0, lower = 0;
+	for (auto ch : password)
+	{
+		if (std::isupper(ch))
+			upper = 1;
+		else if (std::islower(ch))
+			lower = 1;
+		else if (std::isdigit(ch))
+			numbers = 1;
+		else if (std::ispunct(ch))
+			special = 1;
 	}
 
-	return 0;
+	return password.length() >= 6 and (upper + lower + numbers + special) >= 3;
 }
-#endif
+
+bool user_service::isValidEmail(const std::string &email)
+{
+	std::regex rx(
+		R"((?:[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*|"(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21\x23-\x5b\x5d-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])*")@(?:(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?|\[(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?|[a-z0-9-]*[a-z0-9]:(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21-\x5a\x53-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])+)\]))",
+		std::regex::icase);
+	return std::regex_match(email, rx);
+}
+
+bool user_service::isExistingEmail(const std::string &email)
+{
+	pqxx::transaction tx0(db_connection::instance());
+
+	auto v = tx0.query_value<int>(
+		"SELECT COUNT(*) FROM public.users WHERE email = " + tx0.quote(email));
+	tx0.commit();
+
+	return v == 1;
+}
+
+std::string user_service::generate_password()
+{
+	const bool includeDigits = true, includeSymbols = true,
+			   includeCapitals = true, noAmbiguous = true;
+	const int length = 10;
+
+	std::random_device rng;
+
+	std::string result;
+
+	std::set<std::string> kAmbiguous{ "B", "8", "G", "6", "I", "1", "l", "0",
+		"O", "Q", "D", "S", "5", "Z", "2" };
+
+	std::vector<std::string> vowels{ "a", "ae", "ah", "ai", "e", "ee", "ei",
+		"i", "ie", "o", "oh", "oo", "u" };
+	std::vector<std::string> consonants{ "b", "c", "ch", "d", "f", "g", "gh",
+		"h", "j", "k", "l", "m", "n", "ng",
+		"p", "ph", "qu", "r", "s", "sh", "t",
+		"th", "v", "w", "x", "y", "z" };
+
+	bool vowel = rng();
+	bool wasVowel = false, hasDigits = false, hasSymbols = false,
+		 hasCapitals = false;
+
+	for (;;)
+	{
+		if (result.length() >= length)
+		{
+			if (result.length() > length or includeDigits != hasDigits or
+				includeSymbols != hasSymbols or includeCapitals != hasCapitals)
+			{
+				result.clear();
+				hasDigits = hasSymbols = hasCapitals = false;
+				continue;
+			}
+
+			break;
+		}
+
+		std::string s;
+		if (vowel)
+		{
+			do
+				s = vowels[rng() % vowels.size()];
+			while (wasVowel and s.length() > 1);
+		}
+		else
+			s = consonants[rng() % consonants.size()];
+
+		if (s.length() + result.length() > length)
+			continue;
+
+		if (noAmbiguous and kAmbiguous.count(s))
+			continue;
+
+		if (includeCapitals and
+			(result.length() == s.length() or vowel == false) and
+			(rng() % 10) < 2)
+		{
+			for (auto &ch : s)
+				ch = std::toupper(ch);
+			hasCapitals = true;
+		}
+		result += s;
+
+		if (vowel and (wasVowel or s.length() > 1 or (rng() % 10) > 3))
+		{
+			vowel = false;
+			wasVowel = true;
+		}
+		else
+		{
+			wasVowel = vowel;
+			vowel = true;
+		}
+
+		if (hasDigits == false and includeDigits and (rng() % 10) < 3)
+		{
+			std::string ch;
+			do
+				ch = (rng() % 10) + '0';
+			while (noAmbiguous and kAmbiguous.count(ch));
+
+			result += ch;
+			hasDigits = true;
+		}
+		else if (hasSymbols == false and includeSymbols and (rng() % 10) < 2)
+		{
+			std::vector<char> kSymbols{
+				'!',
+				'"',
+				'#',
+				'$',
+				'%',
+				'&',
+				'\'',
+				'(',
+				')',
+				'*',
+				'+',
+				',',
+				'-',
+				'.',
+				'/',
+				':',
+				';',
+				'<',
+				'=',
+				'>',
+				'?',
+				'@',
+				'[',
+				'\\',
+				']',
+				'^',
+				'_',
+				'`',
+				'{',
+				'|',
+				'}',
+				'~',
+			};
+
+			result += kSymbols[rng() % kSymbols.size()];
+			hasSymbols = true;
+		}
+	}
+
+	return result;
+}
+
+void user_service::send_new_password_for(const std::string &email)
+{
+	throw std::logic_error("Not implemented");
+
+	// std::cerr << "Request reset password for " << email << '\n';
+
+	// if (not isValidEmail(email))
+	// 	std::cerr << "Not a valid e-mail address\n";
+	// else if (not isExistingEmail(email))
+	// 	std::cerr << "Not a known e-mail adress\n";
+	// else
+	// {
+	// 	std::string newPassword = generate_password();
+	// 	std::string newPasswordHash = create_password_hash(newPassword);
+
+	// 	std::cerr << "Reset password for " << email << " to " << newPasswordHash
+	// << '\n';
+
+	// 	// --------------------------------------------------------------------
+
+	// 	pqxx::transaction tx(db_connection::instance());
+	// 	tx.exec0("UPDATE public.users SET password = " +
+	// tx.quote(newPasswordHash) + " WHERE email = " + tx.quote(email));
+
+	// 	// --------------------------------------------------------------------
+
+	// 	mailio::message msg;
+	// 	// msg.add_from(mailio::mail_address("Phenosaurus User Management
+	// Service", "phenosaurus@nki.nl"));
+	// 	msg.add_from(mailio::mail_address("Phenosaurus User Management Service",
+	// "maarten@hekkelman.com"));
+	// 	msg.add_recipient(mailio::mail_address("Phenosaurus user", email));
+	// 	msg.subject("New password for Phenosaurus");
+
+	// 	std::ostringstream content;
+
+	// 	mrsrc::istream is("reset-password-mail.txt");
+
+	// 	std::string line;
+	// 	while (std::getline(is, line))
+	// 	{
+	// 		auto i = line.find("^1");
+	// 		if (i != std::string::npos)
+	// 			line.replace(i, 2, newPassword);
+	// 		content << line << '\n';
+	// 	}
+
+	// 	msg.content(content.str());
+	// 	msg.content_type(mailio::mime::media_type_t::TEXT, "plain", "utf-8");
+	// 	msg.content_transfer_encoding(mailio::mime::content_transfer_encoding_t::BINARY);
+
+	// 	if (m_smtp_port == 25)
+	// 	{
+	// 		mailio::smtp conn(m_smtp_server, m_smtp_port);
+	// 		conn.authenticate(m_smtp_user, m_smtp_password,
+	// m_smtp_user.empty() ? mailio::smtp::auth_method_t::NONE :
+	// mailio::smtp::auth_method_t::LOGIN); 		conn.submit(msg);
+	// 	}
+	// 	else if (m_smtp_port == 465)
+	// 	{
+	// 		mailio::smtps conn(m_smtp_server, m_smtp_port);
+	// 		conn.authenticate(m_smtp_user, m_smtp_password,
+	// m_smtp_user.empty() ? mailio::smtps::auth_method_t::NONE :
+	// mailio::smtps::auth_method_t::LOGIN); 		conn.submit(msg);
+	// 	}
+	// 	else if (m_smtp_port == 587 and not m_smtp_user.empty())
+	// 	{
+	// 		mailio::smtps conn(m_smtp_server, m_smtp_port);
+	// 		conn.authenticate(m_smtp_user, m_smtp_password,
+	// mailio::smtps::auth_method_t::START_TLS); 		conn.submit(msg);
+	// 	}
+	// 	else
+	// 		throw std::runtime_error("Unable to send message, smtp
+	// configuration error");
+
+	// 	// --------------------------------------------------------------------
+	// 	// Sending the new password succeeded
+
+	// 	tx.commit();
+	// }
+}
+
+// // --------------------------------------------------------------------
+
+// user_service_controller::user_service_controller()
+// {
+// 	map_get("reset-password",
+// 		&user_service_controller::handle_get_reset_password);
+// 	map_post("reset-password",
+// 		&user_service_controller::handle_post_reset_password, "email");
+// }
+
+// zeep::http::reply user_service_controller::handle_get_reset_password(const zeep::http::scope &scope)
+// {
+// 	return get_template_processor().create_reply_from_template("reset-password", scope);
+// }
+
+// zeep::http::reply user_service_controller::handle_post_reset_password(const zeep::http::scope &scope, std::string email)
+// {
+// 	try
+// 	{
+// 		user_service::instance().send_new_password_for(email);
+// 	}
+// 	catch (const std::exception &ex)
+// 	{
+// 		std::cerr << ex.what() << '\n';
+// 	}
+
+// 	return zeep::http::reply::redirect("/login");
+// }
+
+// // --------------------------------------------------------------------
+
+// user_admin_html_controller::user_admin_html_controller()
+// 	: zeep::http::html_controller("/admin")
+// {
+// 	mount("users", &user_admin_html_controller::handle_user_admin);
+// 	mount("groups", &user_admin_html_controller::handle_group_admin);
+// }
+
+// void user_admin_html_controller::handle_user_admin(
+// 	const zeep::http::request &request, const zeep::http::scope &scope,
+// 	zeep::http::reply &reply)
+// {
+// 	zeep::http::scope sub(scope);
+
+// 	zeep::el::object users;
+// 	auto u = user_service::instance().get_all_users();
+// 	to_element(users, u);
+// 	sub.put("users", users);
+
+// 	get_template_processor().create_reply_from_template("admin-users.html", sub,
+// 		reply);
+// }
+
+// void user_admin_html_controller::handle_group_admin(
+// 	const zeep::http::request &request, const zeep::http::scope &scope,
+// 	zeep::http::reply &reply)
+// {
+// 	zeep::http::scope sub(scope);
+
+// 	zeep::el::object users;
+// 	auto u = user_service::instance().get_all_users();
+// 	to_element(users, u);
+// 	sub.put("users", users);
+
+// 	zeep::el::object groups;
+// 	auto g = user_service::instance().get_all_groups();
+// 	to_element(groups, g);
+// 	sub.put("groups", groups);
+
+// 	get_template_processor().create_reply_from_template("admin-groups.html", sub,
+// 		reply);
+// }
+
+// // --------------------------------------------------------------------
+
+// user_admin_rest_controller::user_admin_rest_controller()
+// 	: zeep::http::rest_controller("/admin")
+// {
+// 	map_post_request("user", &user_admin_rest_controller::create_user, "user");
+// 	map_get_request("user/{id}", &user_admin_rest_controller::retrieve_user,
+// 		"id");
+// 	map_put_request("user/{id}", &user_admin_rest_controller::update_user, "id",
+// 		"user");
+// 	map_delete_request("user/{id}", &user_admin_rest_controller::delete_user,
+// 		"id");
+
+// 	map_post_request("group", &user_admin_rest_controller::create_group, "group");
+// 	map_get_request("group/{id}", &user_admin_rest_controller::retrieve_group,
+// 		"id");
+// 	map_put_request("group/{id}", &user_admin_rest_controller::update_group, "id",
+// 		"group");
+// 	map_delete_request("group/{id}", &user_admin_rest_controller::delete_group,
+// 		"id");
+// }
+
+// uint32_t user_admin_rest_controller::create_user(const user &user)
+// {
+// 	return user_service::instance().create_user(user);
+// }
+
+// user user_admin_rest_controller::retrieve_user(uint32_t id)
+// {
+// 	return user_service::instance().retrieve_user(id);
+// }
+
+// void user_admin_rest_controller::update_user(uint32_t id, const user &user)
+// {
+// 	user_service::instance().update_user(id, user);
+// }
+
+// void user_admin_rest_controller::delete_user(uint32_t id)
+// {
+// 	user_service::instance().delete_user(id);
+// }
+
+// uint32_t user_admin_rest_controller::create_group(const group &group)
+// {
+// 	return user_service::instance().create_group(group);
+// }
+
+// group user_admin_rest_controller::retrieve_group(uint32_t id)
+// {
+// 	return user_service::instance().retrieve_group(id);
+// }
+
+// void user_admin_rest_controller::update_group(uint32_t id, const group &group)
+// {
+// 	user_service::instance().update_group(id, group);
+// }
+
+// void user_admin_rest_controller::delete_group(uint32_t id)
+// {
+// 	user_service::instance().delete_group(id);
+// }
+
+// #if 0
+// // --------------------------------------------------------------------
+
+// int passwd_main(int argc, char *const argv[])
+// {
+// 	load_and_init_config(
+// 		R"(usage: screen-analyzer passwd [options] <username>)",
+// 		mcfp::make_option<std::string>("db-host", "Database host"),
+// 		mcfp::make_option<std::string>("db-port", "Database port"),
+// 		mcfp::make_option<std::string>("db-dbname", "Database name"),
+// 		mcfp::make_option<std::string>("db-user", "Database user name"),
+// 		mcfp::make_option<std::string>("db-password", "Database password"),
+// 		mcfp::make_option<std::string>("smtp-server", "SMTP server address for sending out new passwords"),
+// 		mcfp::make_option<uint16_t>("smtp-port", "SMTP server port for sending out new passwords"),
+// 		mcfp::make_option<std::string>("smtp-user", "SMTP server user name for sending out new passwords"),
+// 		mcfp::make_option<std::string>("smtp-password", "SMTP server password name for sending out new passwords"));
+
+// 	auto &config = mcfp::config::instance();
+// 	parse_argv(argc, argv, config);
+
+// 	if (config.operands().size() != 1)
+// 	{
+// 		std::cerr << "Missing argument (username)\n"
+// 				  << config;
+// 		exit(1);
+// 	}
+
+// 	// --------------------------------------------------------------------
+
+// 	std::string username = config.operands().front();
+// 	if (not user_service::isValidUsername(username))
+// 		throw std::runtime_error("Not a valid username");
+
+// 	// --------------------------------------------------------------------
+
+// 	std::vector<std::string> vConn;
+// 	for (std::string opt : { "db-host", "db-port", "db-dbname", "db-user", "db-password" })
+// 	{
+// 		if (config.count(opt) == 0)
+// 			continue;
+
+// 		vConn.push_back(opt.substr(3) + "=" + config.get(opt));
+// 	}
+
+// 	db_connection::init(zeep::join(vConn, " "));
+
+// 	// --------------------------------------------------------------------
+
+// 	std::string smtpServer = config.get("smtp-server");
+// 	uint16_t smtpPort = config.get<uint16_t>("smtp-port");
+// 	std::string smtpUser, smtpPassword;
+// 	if (config.count("smtp-user"))
+// 		smtpUser = config.get("smtp-user");
+// 	if (config.count("smtp-password"))
+// 		smtpPassword = config.get("smtp-password");
+
+// 	user_service::init(smtpServer, smtpPort, smtpUser, smtpPassword);
+
+// 	auto &user_service = user_service::instance();
+
+// 	// --------------------------------------------------------------------
+
+// 	if (user_service.user_exists(username))
+// 	{
+// 		auto user = user_service.retrieve_user(username);
+// 		user.password = askPassword("");
+// 		user_service.update_user(user.id, user);
+// 	}
+// 	else if (zeep::iequals(ask("\nUser unknown, add as new? [y/N]", "n"), "y"))
+// 	{
+// 		std::cout << "adding new user\n";
+
+// 		user user{ .username = username };
+// 		user.firstname = ask("First name of user");
+// 		user.lastname = ask("Last name of user");
+
+// 		while (not user_service::isValidEmail(user.email))
+// 		{
+// 			if (not user.email.empty())
+// 				std::cerr << "Invalid e-mail address\n";
+// 			user.email = ask("E-mail address");
+// 		}
+
+// 		user.password = askPassword("");
+
+// 		user.active = zeep::iequals(ask("User is active [Y/n]", "y"), "y");
+// 		user.admin = zeep::iequals(ask("User is administrator [y/N]", "n"), "y");
+
+// 		user_service.create_user(user);
+// 	}
+
+// 	return 0;
+// }
+// #endif

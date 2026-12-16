@@ -16,9 +16,9 @@ find_package(nlohmann_json REQUIRED)
 
 CPMAddPackage("gh:HowardHinnant/date@3.0.3")
 CPMAddPackage("https://forge.hekkelman.net/maarten/mcfp.git@1.4.2")
-CPMAddPackage(NAME zeep
+CPMFindPackage(NAME zeep
 	GIT_REPOSITORY "https://forge.hekkelman.net/maarten/zeep.git"
-	VERSION 6.1.0
+	VERSION 8.1.0
 	EXCLUDE_FROM_ALL YES)
 CPMAddPackage("https://forge.hekkelman.net/maarten/gxrio.git@1.0.2")
 CPMAddPackage(NAME libpqxx
@@ -34,7 +34,7 @@ pkg_check_modules(PKG_PQ REQUIRED IMPORTED_TARGET libpq)
 
 set(CONFIG_PATH "${CMAKE_INSTALL_FULL_SYSCONFDIR}")
 set(DIRICORED_EXE "${CMAKE_INSTALL_FULL_SBINDIR}/diricored")
-set(DIRICORED_PID "/var/run/diricore")
+set(DIRICORED_PID "/var/run/diricore/diricore.pid")
 
 configure_file(${PROJECT_SOURCE_DIR}/src/config.hpp.in
 	${PROJECT_SOURCE_DIR}/src/config.hpp @ONLY)

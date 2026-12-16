@@ -31,7 +31,7 @@
 #include <optional>
 #include <vector>
 
-#include <zeep/nvp.hpp>
+#include <zeem/zeem.hpp>
 
 void run_subsequence_analysis(const std::filesystem::path &project,
 	 const std::filesystem::path &transcripts, std::optional<int> frame_filter,
@@ -47,7 +47,7 @@ struct SubSequenceShifts
 	template<typename Archive>
 	void serialize(Archive& ar, unsigned long version)
 	{
-		ar & zeep::name_value_pair("gene_count", gene_count) & zeep::name_value_pair("shifts", shifts);
+		ar & zeem::name_value_pair("gene_count", gene_count) & zeem::name_value_pair("shifts", shifts);
 	}
 };
 
