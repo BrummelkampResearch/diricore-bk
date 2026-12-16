@@ -321,7 +321,10 @@ Command should be either:
 			s->add_controller(new zeep::http::login_controller());
 
 			if (config.has("context"))
+			{
 				s->set_context(config.get("context"));
+				s->set_log_forwarded(true);
+			}
 
 			// s->add_controller(new user_service_html_controller());
 
